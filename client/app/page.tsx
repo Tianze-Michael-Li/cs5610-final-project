@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function Home() {
   return (
     <main className="mx-auto max-w-3xl p-6">
@@ -9,6 +11,11 @@ export default function Home() {
       >
         GitHub repository
       </a>
+      <p className="mt-6">
+        <Link className="text-blue-700 underline" href="/account/signin">
+          Open Kambaz
+        </Link>
+      </p>
     </main>
   );
 }
