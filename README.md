@@ -15,10 +15,10 @@ Requirements: [Kambaz Quizzes](https://kambaz.dev/2026/fall/webdev/project/quizz
 
 We agree on each milestone's scope and API before implementation. Record endpoints, data fields, permissions, and error responses in [docs/API.md](docs/API.md). Each author tests their own changes; both teammates review PRs and check the frontend/backend flow together.
 
-## Current handoff: M1 integration review
+## Current handoff: quiz management and editors
 
-Updated: **2026-12-03**. Backend branch: [`feature/quiz-api`](https://github.com/Tianze-Michael-Li/cs5610-final-project/tree/feature/quiz-api), pending teammate review.
-The M1 frontend was merged in [PR #1](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/1).
+Updated: **2026-12-04**. Frontend handoff branch: [`feature/quiz-editors`](https://github.com/Tianze-Michael-Li/cs5610-final-project/tree/feature/quiz-editors), based on the M1 backend branch [`feature/quiz-api`](https://github.com/Tianze-Michael-Li/cs5610-final-project/tree/feature/quiz-api). This increment is ready for teammate review and the matching backend implementation.
+The first frontend increment was merged in [PR #1](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/1).
 
 ### Completed
 
@@ -27,25 +27,43 @@ The M1 frontend was merged in [PR #1](https://github.com/Tianze-Michael-Li/cs561
 - Retained Modules and Assignments endpoints support reads and faculty CRUD. The server checks ownership and enrollment on every course-content request.
 - Backend tests cover HTTP responses, independent sessions, access rules, persistence, unpublished filtering, and each student's latest score, including zero.
 - Frontend test examples cover sign-in/signup, quiz sorting and availability, role-specific rows, search, loading/empty states, and retrying a failed request.
+- This frontend increment adds quiz creation controls and requests, a faculty context menu with edit/delete/publish/sort, and a Details summary page.
+- The Details editor includes the required settings, dates, rich-text description, Save, Cancel, and Save and Publish.
+- The Questions editor supports multiple choice, true/false, and fill in the blank. Questions have rich-text bodies, points, editable answers, and local save/cancel behavior. Quiz points are calculated from the questions.
 
-### Next — Zhihao and Tianze
+### Next — Tianze
 
-Zhihao reviews the M1 backend with the frontend. For M2, agree on the quiz CRUD, publish, and Details APIs in `docs/API.md`; Zhihao builds the screens and Tianze implements the endpoints.
+Review the proposed authoring contract in [docs/API.md](docs/API.md), then implement quiz create/read/update/delete and faculty question reads. The frontend submits settings, the ordered question list, and publish state in one save request. Validate the complete update before saving it, derive points/question count on the server, and enforce course ownership. A publish-only request must leave settings and questions unchanged.
+
+| Endpoint to implement | Frontend behavior it enables |
+| --- | --- |
+| `POST /api/courses/:cid/quizzes` | Create an unpublished New Quiz with no questions, then open the editor |
+| `GET /api/quizzes/:qid` | Load the Details summary and saved settings |
+| `GET /api/quizzes/:qid/questions` | Load the owning faculty member's saved questions and answer keys |
+| `PUT /api/quizzes/:qid` | Save settings and the ordered question list together, or change only publication state |
+| `DELETE /api/quizzes/:qid` | Remove the quiz and its related questions/attempts |
+
+The new endpoints are not implemented in the current server. Frontend authoring checks use controlled API responses; they do not establish real database persistence. After the endpoints are ready, both teammates check create/edit/cancel/publish/delete with the real API and update this handoff.
+
+Before handing back to the frontend, verify that saved settings/questions survive refresh and API/database restart, Cancel leaves saved data unchanged, draft Save does not publish, and Save and Publish updates the list. Test with a second faculty member and an enrolled student: only the course owner can author, and student responses must omit access codes and correct answers. Record commands/results and update this handoff and the API document in the backend PR.
+
+### Remaining frontend work
+
+Faculty preview, student quiz taking, attempt limits, submitted answers, grading/results, and final deployment remain for the next increment. Preview and Take the Quiz buttons are currently disabled. M1 account/course flows continue to use the real backend.
 
 | Increment | Scope | Current status |
 | --- | --- | --- |
-| M1 | A5 integration and read-only quiz list | Implemented and tested locally; backend review pending |
-| M2 | Quiz management and Details editor | Planned |
-| M3 | Questions editor: multiple choice, true/false, fill in the blank | Planned |
-| M4 | Faculty preview, student attempts, grading/results, attempt limits | Planned |
+| 1 | A5 integration and read-only quiz list | M1 backend and frontend implemented; local review passed |
+| 2 | Quiz management, Details, and three question editors | Frontend ready for backend handoff; authoring API and real integration pending |
+| 3 | Faculty preview, student attempts, grading/results, attempt limits | Planned |
 
-M2–M4 are not implemented yet. The People page still uses client state. Final deployment, landing-page team details, and the design/user document remain pending.
+The People page still uses client state. Final deployment, landing-page team details, and the design/user document remain pending. These increments group related work; follow-up fixes can be reviewed separately as needed.
 
 ## Repository layout
 
 - `client/`: Next.js, React, TypeScript, Tailwind CSS, and Zustand
 - `server/`: Express, TypeScript, Mongoose, and MongoDB-backed sessions
-- `docs/API.md`: frontend/backend interface reference
+- `docs/API.md`: implemented M1 interfaces and proposed authoring interfaces
 - `.github/`: PR template and automated checks
 
 ## Local setup
@@ -180,6 +198,8 @@ npm --prefix client run test:accounts
 npm --prefix client run test:watch
 ```
 
+The authoring tests are in `client/tests/m2/`. They cover list mutations, form settings, date conversion, rich-text cleanup, question editing, and complete save/cancel/error flows. Run them with `npm --prefix client test -- tests/m2` from the repository root, or `npm test -- tests/m2` from `client/`.
+
 `npm test` in `client/` discovers `tests/m*/**/*.test.ts` and `*.test.tsx`. Add future milestone folders when their features are built. The current frontend examples cover accounts and quizzes; Dashboard, Modules, and Assignments do not yet have frontend functional tests.
 
 Verified locally on 2026-12-03:
@@ -189,7 +209,14 @@ Verified locally on 2026-12-03:
 - Student checks passed for login, course browsing, enrollment/unenrollment, published quizzes, and a latest score of zero.
 - Sessions and saved data persisted after refreshing the browser and restarting the API and MongoDB.
 
-GitHub Actions is configured to run client tests/lint/build and server typecheck/tests for PRs into `main` and pushes to `main`. Open a PR into `main` to run these checks on GitHub. The workflow does not deploy.
+Local review on 2026-12-04:
+
+- All 63 frontend tests and 29 backend tests passed, along with client lint/build and server typecheck.
+- Six browser scenarios used the real M1 Express API, sessions, and an isolated temporary MongoDB: faculty login/course creation/refresh and student enrollment, published quizzes, zero scores, and unenrollment permissions.
+- Eleven authoring browser scenarios used intercepted M2 endpoints: rich-text formatting, three question types, aggregate saves, cancel, failed save/publish/delete and retry, student restrictions, and mobile layout. No page runtime errors were recorded.
+- The authoring backend is still pending. These frontend checks do not establish database persistence for the new quiz editors.
+
+GitHub Actions runs client tests/lint/build and server typecheck/tests for all PRs, including PRs targeting an integration branch, and for pushes to `main`. Check the actual PR results before merging. The workflow does not deploy.
 
 ## Implementation references
 
@@ -199,7 +226,7 @@ The server follows the course's [Chapter 5 routes](https://kambaz.dev/2026/fall/
 
 Use the [GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow): feature branch → PR → teammate review → merge to `main`.
 
-The M1 backend and test setup are on `feature/quiz-api`. Open a PR into `main` for teammate review, then merge after the checks and integration review pass. Later milestones follow the same cycle.
+The M1 backend and test setup are on `feature/quiz-api`. Because that work has not yet merged into `main`, the frontend handoff PR targets `feature/quiz-api` so its diff contains this increment's frontend and documentation changes. Once the backend branch has merged, retarget any still-open frontend PR to `main` and resolve relevant changes before merging. Neither handoff automatically completes the authoring backend or deploys the application.
 
 Start the next increment from a clean working tree, after the previous handoff has merged:
 

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { FaSearch } from "react-icons/fa";
 import { useAccountContext } from "../../../account/AccountContext";
 import * as client from "./client";
@@ -18,6 +18,7 @@ type QuizResult = {
 
 export default function Quizzes() {
   const { cid } = useParams<{ cid: string }>();
+  const router = useRouter();
   const { currentUser } = useAccountContext();
   const userId = currentUser?._id ?? "";
   const role = currentUser?.role ?? "";
@@ -27,11 +28,17 @@ export default function Quizzes() {
   const [retry, setRetry] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [result, setResult] = useState<QuizResult>({ key: "", quizzes: [], error: "" });
+  const [action, setAction] = useState({ key: "", busy: false, error: "" });
+  const [deleteTarget, setDeleteTarget] = useState<{ key: string; quiz: QuizListItem } | null>(null);
+  const requestController = useRef<AbortController | null>(null);
+  const actionInProgress = useRef<AbortSignal | null>(null);
   const requestKey = `${cid}:${userId}:${role}:${retry}`;
+  const busy = action.key === requestKey && action.busy;
 
   useEffect(() => {
     if (!userId || (role !== "FACULTY" && role !== "STUDENT")) return;
     const controller = new AbortController();
+    requestController.current = controller;
     client.findQuizzesForCourse(cid, controller.signal).then((quizzes) => {
       if (!controller.signal.aborted) {
         setResult({ key: requestKey, quizzes, error: "" });
@@ -41,13 +48,55 @@ export default function Quizzes() {
         setResult({ key: requestKey, quizzes: [], error: client.quizLoadError(error) });
       }
     });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      setAction((current) => current.key === requestKey ? { key: "", busy: false, error: "" } : current);
+      setDeleteTarget(null);
+    };
   }, [cid, userId, role, requestKey]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(interval);
   }, []);
+
+  const manageQuiz = async (operation: "create" | "publish" | "delete", quiz?: QuizListItem) => {
+    const signal = requestController.current?.signal;
+    if (role !== "FACULTY" || !signal || signal.aborted || actionInProgress.current === signal) return;
+    actionInProgress.current = signal;
+    setAction({ key: requestKey, busy: true, error: "" });
+    try {
+      if (operation === "create") {
+        const created = await client.createQuiz(cid);
+        if (!signal.aborted) {
+          router.push(`/courses/${encodeURIComponent(cid)}/quizzes/${encodeURIComponent(created._id)}/edit`);
+        }
+      } else if (quiz && operation === "publish") {
+        const updated = await client.updateQuiz(quiz._id, { published: !quiz.published });
+        if (!signal.aborted) setResult((current) => current.key === requestKey ? {
+          ...current, quizzes: current.quizzes.map((item) => item._id === quiz._id ? updated : item),
+        } : current);
+      } else if (quiz && operation === "delete") {
+        await client.deleteQuiz(quiz._id);
+        if (!signal.aborted) {
+          setResult((current) => current.key === requestKey ? {
+            ...current, quizzes: current.quizzes.filter((item) => item._id !== quiz._id),
+          } : current);
+          setDeleteTarget(null);
+        }
+      }
+      if (!signal.aborted) setAction({ key: requestKey, busy: false, error: "" });
+    } catch (error) {
+      if (!signal.aborted) {
+        const sessionError = client.quizLoadError(error);
+        const message = sessionError.startsWith("Your session") || sessionError.includes("permission")
+          ? sessionError : `Unable to ${operation === "publish" && quiz?.published ? "unpublish" : operation} the quiz. Please try again.`;
+        setAction({ key: requestKey, busy: false, error: message });
+      }
+    } finally {
+      if (actionInProgress.current === signal) actionInProgress.current = null;
+    }
+  };
 
   if (!currentUser) {
     return <p><Link href="/account/signin" className="text-red-600 underline">Sign in</Link> to view quizzes.</p>;
@@ -91,16 +140,39 @@ export default function Quizzes() {
           <option value="due">Due date</option>
           <option value="available">Available date</option>
         </select>
+        {!student && <button type="button" id="wd-add-quiz" disabled={busy}
+          className="rounded bg-red-600 px-4 py-1.5 text-white disabled:opacity-50 sm:ml-auto"
+          onClick={() => manageQuiz("create")}>{busy ? "Working…" : "+ Quiz"}</button>}
       </div>
+      {action.key === requestKey && action.error && <p role="alert" className="mb-4 text-red-700">{action.error}</p>}
+      {deleteTarget?.key === requestKey && (
+        <div role="alertdialog" aria-labelledby="wd-delete-quiz-title" aria-describedby="wd-delete-quiz-description"
+          className="mb-4 rounded border border-red-200 bg-red-50 p-4">
+          <h3 id="wd-delete-quiz-title" className="font-semibold">Delete {deleteTarget.quiz.title}?</h3>
+          <p id="wd-delete-quiz-description" className="mt-1 text-sm">This removes the quiz. This action cannot be undone.</p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" disabled={busy} onClick={() => setDeleteTarget(null)}
+              className="rounded border bg-white px-3 py-1.5 disabled:opacity-50">Cancel</button>
+            <button type="button" disabled={busy} onClick={() => manageQuiz("delete", deleteTarget.quiz)}
+              className="rounded bg-red-600 px-3 py-1.5 text-white disabled:opacity-50">Delete Quiz</button>
+          </div>
+        </div>
+      )}
       {courseQuizzes.length === 0 ? (
-        <p className="rounded border p-4">{student ? "No published quizzes for this course." : "No quizzes for this course."}</p>
+        <div className="rounded border p-4">
+          <p>{student ? "No published quizzes for this course." : "No quizzes for this course."}</p>
+          {!student && <p className="mt-1 text-sm">Click + Quiz to add your first quiz.</p>}
+        </div>
       ) : visibleQuizzes.length === 0 ? (
         <p className="rounded border p-4">No quizzes match your search.</p>
       ) : (
-        <div className="overflow-hidden rounded border">
+        <div className="rounded border">
           <h3 className="border-b bg-neutral-100 p-3 font-semibold">Assignment Quizzes</h3>
           <ul id="wd-quiz-list" className="m-0 list-none p-0">
-            {visibleQuizzes.map((quiz) => <QuizRow key={quiz._id} quiz={quiz} student={student} now={now} />)}
+            {visibleQuizzes.map((quiz) => <QuizRow key={quiz._id} quiz={quiz} student={student} now={now} cid={cid}
+              busy={busy} onPublish={student ? undefined : (item) => manageQuiz("publish", item)}
+              onDelete={student ? undefined : (item) => setDeleteTarget({ key: requestKey, quiz: item })}
+              onSort={student ? undefined : setSort} />)}
           </ul>
         </div>
       )}
