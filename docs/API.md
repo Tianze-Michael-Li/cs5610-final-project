@@ -1,6 +1,6 @@
 # API reference
 
-These M1 endpoints are implemented on `feature/quiz-api` and match the current frontend. Accounts, courses, enrollments, modules, assignments, quiz metadata, and attempt summaries are stored in MongoDB. Update this document and the client types together when changing an interface.
+These M1 endpoints are implemented on `main` and match the current frontend. Accounts, courses, enrollments, modules, assignments, quiz metadata, and attempt summaries are stored in MongoDB. Update this document and the client types together when changing an interface.
 
 ## Connection and sessions
 
@@ -170,7 +170,7 @@ Run `npm run seed` in `server/` after configuring the database. See README for a
 
 ## Authoring contract — frontend prepared, backend pending
 
-The following interfaces describe the frontend handoff on `feature/quiz-editors`. They are proposals for teammate review and are **not implemented** by the current M1 server. Product code makes real HTTP requests; tests substitute controlled responses. Agree on any changes here before implementing the backend.
+The following interfaces describe the frontend handoff in [PR #3](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/3). They are proposals for teammate review and are **not implemented** by the current M1 server. Product code makes real HTTP requests; tests substitute controlled responses. Agree on any changes here before implementing the backend.
 
 | Method | Path | Request | Response / permission |
 | --- | --- | --- | --- |

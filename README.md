@@ -17,7 +17,7 @@ We agree on each milestone's scope and API before implementation. Record endpoin
 
 ## Current handoff: quiz management and editors
 
-Updated: **2026-12-04**. Frontend handoff branch: [`feature/quiz-editors`](https://github.com/Tianze-Michael-Li/cs5610-final-project/tree/feature/quiz-editors), based on the M1 backend branch [`feature/quiz-api`](https://github.com/Tianze-Michael-Li/cs5610-final-project/tree/feature/quiz-api). This increment is ready for teammate review and the matching backend implementation.
+Updated: **2026-12-04**. The M1 backend is merged into `main` through [PR #4](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/4). The quiz management and editor frontend is in [PR #3](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/3). Its matching backend is the next task.
 The first frontend increment was merged in [PR #1](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/1).
 
 ### Completed
@@ -53,7 +53,7 @@ Faculty preview, student quiz taking, attempt limits, submitted answers, grading
 
 | Increment | Scope | Current status |
 | --- | --- | --- |
-| 1 | A5 integration and read-only quiz list | M1 backend and frontend implemented; local review passed |
+| 1 | A5 integration and read-only quiz list | Frontend and backend merged into main; checks passed |
 | 2 | Quiz management, Details, and three question editors | Frontend ready for backend handoff; authoring API and real integration pending |
 | 3 | Faculty preview, student attempts, grading/results, attempt limits | Planned |
 
@@ -170,7 +170,7 @@ npm --prefix server run test:m1
 npm --prefix server run test:accounts
 ```
 
-For any other individual file, run `npm exec -- tsx --test tests/m1/quiz-list.test.ts` from `server/`, replacing the filename as needed. `npm test` runs all `tests/m*/*.test.ts` files, so later milestones are included when their tests are added. Create M2–M4 directories as those features are implemented.
+For any other individual file, run `npm exec -- tsx --test tests/m1/quiz-list.test.ts` from `server/`, replacing the filename as needed. `npm test` runs all `tests/m*/*.test.ts` files, so later milestones are included when their tests are added. Add milestone directories as those features are implemented.
 
 Frontend tests use the same milestone/feature layout:
 
@@ -226,7 +226,7 @@ The server follows the course's [Chapter 5 routes](https://kambaz.dev/2026/fall/
 
 Use the [GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow): feature branch → PR → teammate review → merge to `main`.
 
-The M1 backend and test setup are on `feature/quiz-api`. Because that work has not yet merged into `main`, the frontend handoff PR targets `feature/quiz-api` so its diff contains this increment's frontend and documentation changes. Once the backend branch has merged, retarget any still-open frontend PR to `main` and resolve relevant changes before merging. Neither handoff automatically completes the authoring backend or deploys the application.
+Start each milestone from the latest `main` after its dependencies have merged. Test your changes, push the feature branch, and open a PR targeting `main`. After teammate review and CI pass, merge the PR and sync both local copies of `main`.
 
 Start the next increment from a clean working tree, after the previous handoff has merged:
 
@@ -234,7 +234,7 @@ Start the next increment from a clean working tree, after the previous handoff h
 git status
 git switch main
 git pull --ff-only origin main
-git switch -c feature/quiz-management
+git switch -c feature/quiz-authoring-api
 ```
 
 Use a feature branch for each milestone. Include code, tests, API changes, and the README handoff update in the PR. Keep environment files local; update `.env.example` when configuration changes.
