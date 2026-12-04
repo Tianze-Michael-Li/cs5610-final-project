@@ -1,11 +1,11 @@
-# API reference — M1
+# API reference
 
-These M1 endpoints are implemented on `feature/quiz-api` and match the current frontend. Accounts, courses, enrollments, modules, assignments, quiz metadata, and attempt summaries are stored in MongoDB. Update this document and the client types together when changing an interface.
+These M1 endpoints are implemented on `main` and match the current frontend. Accounts, courses, enrollments, modules, assignments, quiz metadata, and attempt summaries are stored in MongoDB. Update this document and the client types together when changing an interface.
 
 ## Connection and sessions
 
 - Client: `http://localhost:3000`; API: `http://localhost:4000`.
-- Set `NEXT_PUBLIC_HTTP_SERVER` in `client/.env.local`. Quiz requests require this value; restart the client after changing it.
+- Set `NEXT_PUBLIC_HTTP_SERVER` in `client/.env.local` to the API origin; the client falls back to `http://localhost:4000` for local development. Restart or rebuild the client after changing this value.
 - Requests include credentials. The API uses the `kambaz.sid` HTTP-only cookie, MongoDB session storage, the explicit `CLIENT_URL` origin, and CORS `credentials: true`. Sessions expire after 24 hours. Local cookies use `SameSite=Lax`; `NODE_ENV=production` uses secure `SameSite=None` cookies behind a trusted proxy.
 - Use JSON request/response bodies. Return user/course/quiz objects directly, and list responses as arrays, without a wrapper such as `{ "quizzes": [...] }`.
 - IDs in responses are strings. Derive the current user and permissions from the server session.
@@ -166,8 +166,100 @@ The retained People page currently adds entries to frontend state only; there is
 
 ## Local development data
 
-Run `npm run seed` in `server/` after configuring the database. See README for accounts and startup commands. The seed adds sample quiz metadata and attempt summaries because M1 has no quiz authoring/submission API. `questionCount` and `points` currently come from those stored metadata fields. They will be derived from questions when the question editor is implemented. Seeded scores demonstrate list behavior only; they are not produced by a grading endpoint.
+Run `npm run seed` in `server/` after configuring the database. See README for accounts and startup commands. The seed adds sample quiz metadata and attempt summaries because M1 has no quiz authoring/submission API. `questionCount` and `points` currently come from those stored metadata fields. They will be derived from questions when the authoring API is implemented. Seeded scores demonstrate list behavior only; they are not produced by a grading endpoint.
 
-## Next interface decisions
+## Authoring contract — frontend prepared, backend pending
 
-Quiz create/update/delete/publish, Details, question editing, preview, submissions, grading, and attempt limits are not defined here yet. Before the next frontend increment, agree on the relevant request/response shapes and permission rules, then add them here alongside the implementation.
+The following interfaces describe the frontend handoff in [PR #3](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/3). They are proposals for teammate review and are **not implemented** by the current M1 server. Product code makes real HTTP requests; tests substitute controlled responses. Agree on any changes here before implementing the backend.
+
+| Method | Path | Request | Response / permission |
+| --- | --- | --- | --- |
+| `POST` | `/api/courses/:cid/quizzes` | `{ "title": "New Quiz" }` | `201 QuizDetails`; owning faculty; create an unpublished quiz with no questions |
+| `GET` | `/api/quizzes/:qid` | None | `200 QuizDetails`; owning faculty or enrolled student viewing a published quiz |
+| `GET` | `/api/quizzes/:qid/questions` | None | `200 QuizQuestion[]`, ordered; owning faculty only |
+| `PUT` | `/api/quizzes/:qid` | Partial settings; optionally `questions` and/or `published` | `200 QuizDetails`; owning faculty only |
+| `DELETE` | `/api/quizzes/:qid` | None | `204`; owning faculty; remove related questions/attempts |
+
+Use the existing JSON error/status conventions above. In particular, do not turn missing endpoints or unsuccessful saves into successful empty/default responses.
+
+### Settings and defaults
+
+`QuizDetails` extends the existing `QuizListItem` with these settings and `requiresAccessCode: boolean`:
+
+```ts
+type QuizDraft = {
+  title: string;                  // New Quiz
+  description: string;            // empty; sanitized rich-text HTML
+  quizType: "GRADED_QUIZ" | "PRACTICE_QUIZ" | "GRADED_SURVEY" | "UNGRADED_SURVEY";
+  assignmentGroup: "QUIZZES" | "EXAMS" | "ASSIGNMENTS" | "PROJECT";
+  shuffleAnswers: boolean;        // true
+  timeLimit: number | null;       // 20 minutes; null disables the limit
+  multipleAttempts: boolean;     // false
+  attemptLimit: number;           // 1
+  showCorrectAnswers: "NEVER" | "AFTER_SUBMISSION" | "AFTER_DUE_DATE" | "AT_DATE";
+  showCorrectAnswersAt: string | null;
+  accessCode: string;             // empty; faculty response only
+  oneQuestionAtATime: boolean;    // true
+  webcamRequired: boolean;        // false
+  lockQuestionsAfterAnswering: boolean; // false
+  dueAt: string | null;
+  availableAt: string | null;
+  availableUntil: string | null;
+};
+```
+
+Default `quizType` is `GRADED_QUIZ`, `assignmentGroup` is `QUIZZES`, answer visibility is `NEVER`, and dates are `null`. The latter visibility choice is the frontend's initial setting; the assignment does not specify a default. With multiple attempts disabled, save `attemptLimit: 1`. An enabled time limit and attempt limit must be positive whole numbers. An explicit answer-release date is required for `AT_DATE`; `AFTER_DUE_DATE` requires a due date. Until must be later than Available from when both are set.
+
+Datetime inputs show the browser's local time and send ISO timestamps with a timezone. The existing availability-window interpretation remains unchanged. Points and question count are read-only totals computed from the saved questions, never accepted as authoritative client values.
+
+Faculty details may include `accessCode`. Student details must omit the code and all answer keys, while exposing only whether a code is required through `requiresAccessCode`. The current student summary does not fetch the faculty question endpoint. Quiz taking will use a separate contract in the next increment.
+
+### Question shapes
+
+All saved questions have `_id`, `title`, numeric nonnegative `points`, and `question` as sanitized rich-text HTML. Their order in the array is their display order.
+
+```ts
+type MultipleChoiceQuestion = {
+  _id: string;
+  title: string;
+  points: number;
+  question: string;
+  type: "MULTIPLE_CHOICE";
+  choices: { _id: string; text: string }[];
+  correctChoiceId: string;
+};
+type TrueFalseQuestion = {
+  _id: string;
+  title: string;
+  points: number;
+  question: string;
+  type: "TRUE_FALSE";
+  correctAnswer: boolean;
+};
+type FillBlankQuestion = {
+  _id: string;
+  title: string;
+  points: number;
+  question: string;
+  type: "FILL_IN_THE_BLANK";
+  answers: string[];
+};
+```
+
+The frontend requires a title/body, at least two nonempty multiple-choice choices with exactly one valid correct choice ID, and at least one nonempty accepted blank answer. Choice IDs remain stable when choices are removed. Blank answers should be compared case-insensitively during grading in the next increment. Preserve only fields belonging to the selected type, and validate them independently on the server.
+
+New questions use local `draft-...` IDs to keep editor cards stable. The request omits those temporary IDs; generate real IDs on the server. Existing question IDs must belong to this quiz. Choice IDs are identifiers within a question. Do not allow an update to attach questions from another quiz or change quiz/course ownership.
+
+### Save and cancel behavior
+
+Updating an individual question changes the local editor draft. Its Cancel discards that question's edits. Quiz Cancel discards all unsaved settings/question changes and returns to the list without a save request.
+
+Quiz Save sends the editable settings, the full ordered `questions` array, and the current `published` value in **one PUT**. Treat this as an aggregate update: validate all fields/questions, save the complete change together, and calculate totals. If it fails, retain the previously saved quiz. Omitting `questions` means leave them unchanged; an explicit `[]` removes all questions. Fields not supplied in a partial update must remain unchanged.
+
+Save preserves publication state and returns the UI to Details. Save and Publish includes `published: true` in the same request and returns to the list. Saving a draft's questions must not publish it. The list's publish toggle sends only `{ published: boolean }`, leaving settings/questions untouched.
+
+The frontend filters rich text with DOMPurify and a formatting-tag allowlist. The server must also validate/sanitize saved HTML. Do not store arbitrary active HTML or return correct answers to students.
+
+## Remaining interface decisions
+
+Faculty preview, student question delivery, access-code checking, submissions, grading, and attempt enforcement are for the next increment. The authoring contract does not mark those flows complete. Apply the saved timing, attempt, visibility, and access settings when implementing those flows.

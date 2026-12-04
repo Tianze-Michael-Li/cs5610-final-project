@@ -10,7 +10,10 @@ import { faculty, student, makeQuiz } from "../helpers/fixtures";
 const page = vi.hoisted(() => ({ currentUser: null as User | null }));
 
 // Supply the route, signed-in user, and API responses; render the real page.
-vi.mock("next/navigation", () => ({ useParams: () => ({ cid: "course-1" }) }));
+vi.mock("next/navigation", () => ({
+  useParams: () => ({ cid: "course-1" }),
+  useRouter: () => ({ push: vi.fn() }),
+}));
 vi.mock("@/app/(kambaz)/account/AccountContext", () => ({
   useAccountContext: () => ({ currentUser: page.currentUser }),
 }));
