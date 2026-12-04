@@ -1,12 +1,12 @@
-# API reference — M1 handoff
+# API reference — M1
 
-This describes the requests made by the current frontend. Except for the health check, these endpoints still need backend implementation. Update this document and the client types together when changing an interface.
+These M1 endpoints are implemented on `feature/quiz-api` and match the current frontend. Accounts, courses, enrollments, modules, assignments, quiz metadata, and attempt summaries are stored in MongoDB. Update this document and the client types together when changing an interface.
 
 ## Connection and sessions
 
 - Client: `http://localhost:3000`; API: `http://localhost:4000`.
 - Set `NEXT_PUBLIC_HTTP_SERVER` in `client/.env.local`. Quiz requests require this value; restart the client after changing it.
-- Requests include credentials. The backend needs a session cookie, an explicit allowed client origin, and CORS `credentials: true`. The current scaffold does not yet enable credentialed CORS.
+- Requests include credentials. The API uses the `kambaz.sid` HTTP-only cookie, MongoDB session storage, the explicit `CLIENT_URL` origin, and CORS `credentials: true`. Sessions expire after 24 hours. Local cookies use `SameSite=Lax`; `NODE_ENV=production` uses secure `SameSite=None` cookies behind a trusted proxy.
 - Use JSON request/response bodies. Return user/course/quiz objects directly, and list responses as arrays, without a wrapper such as `{ "quizzes": [...] }`.
 - IDs in responses are strings. Derive the current user and permissions from the server session.
 
@@ -60,7 +60,7 @@ type User = {
 };
 ```
 
-Unused profile strings can be `""`. Do not return passwords. The profile client sends existing user fields and includes `password` only when it is nonempty. The backend must allow only permitted profile changes for the current user; receiving a `role` field does not authorize a role change.
+Unused profile strings are `""`. Passwords are hashed with bcrypt and never returned. Only Faculty and Student registration is supported; the other roles above remain in the inherited frontend type. A user can update their own username, password, first/last name, email, date of birth, login ID, and section. Blank passwords preserve the current password. `_id`, `role`, and activity fields are ignored on profile updates. Username conflicts return `409`; password inputs must contain 1–72 bytes.
 
 Frontend reference: `client/app/(kambaz)/account/client.ts` and `AccountContext.tsx`.
 
@@ -87,6 +87,7 @@ type Course = {
   credits: number;
   description: string;
   image: string; // client asset path, e.g. /images/reactjs.jpg; may be empty
+  owner: string; // set from the faculty session, never accepted from request bodies
 };
 ```
 
@@ -94,7 +95,7 @@ The create form currently sends `_id: "0"` as a placeholder. Generate a real ID 
 
 Use local client image paths for M1. External image URLs would also need an agreed `next/image` remote-image configuration.
 
-The frontend reconstructs its enrollment state from `/api/users/current/courses`; no separate enrollment-list endpoint is currently called. Protect course changes and membership on the backend.
+The frontend reconstructs its enrollment state from `/api/users/current/courses`; no separate enrollment-list endpoint is called. Faculty ownership is stored on the course; student enrollment is a separate collection. Repeated enrollment/unenrollment is idempotent. Only students can enroll, and the server always uses the session user. Deleting a course also removes its enrollments, modules, assignments, quizzes, and attempt summaries. Profile IDs, resource IDs, ownership, and course references cannot be reassigned through update bodies.
 
 Frontend reference: `client/app/(kambaz)/courses/client.ts` and `store/coursesStore.ts`.
 
@@ -146,13 +147,13 @@ For example, the response for `/api/courses/course-1/quizzes` could contain:
 - Return list metadata only; do not include correct answers or other students' attempts.
 - Use ISO 8601 timestamps with a timezone, or `null` for an unset date. `submittedAt` is a timestamp when an attempt exists.
 - The current list treats the availability window as `availableAt <= now < availableUntil`; a `null` boundary is unbounded. `dueAt` affects display and sorting, not the list's availability label.
-- Return `200 []` for a genuinely empty list. The UI has dedicated `401` and `403` messages; `404` and other failures use its general error/retry state.
+- Return `200 []` for an empty list. The UI has dedicated `401` and `403` messages; `404` and other failures use its general error/retry state.
 
 Frontend reference: `client/app/(kambaz)/courses/[cid]/quizzes/types.ts`, `client.ts`, and `list.ts`.
 
 ## Retained A5 screens
 
-The reused Modules and Assignments pages also contain these client calls. Keep their interfaces compatible when bringing in the A5 backend. They are separate from the new M1 quiz-list endpoint, and have not been verified against this server.
+The reused Modules and Assignments pages use these implemented endpoints. Reads require course ownership or student enrollment; create/update/delete require the owning faculty member. Missing courses or content return `404`. Create returns `201` with the full object, update returns `200` with the full saved object, and delete returns `204`.
 
 | Methods | Path |
 | --- | --- |
@@ -162,6 +163,10 @@ The reused Modules and Assignments pages also contain these client calls. Keep t
 | `PUT`, `DELETE` | `/api/assignments/:aid` |
 
 The retained People page currently adds entries to frontend state only; there is no People API client yet.
+
+## Local development data
+
+Run `npm run seed` in `server/` after configuring the database. See README for accounts and startup commands. The seed adds sample quiz metadata and attempt summaries because M1 has no quiz authoring/submission API. `questionCount` and `points` currently come from those stored metadata fields. They will be derived from questions when the question editor is implemented. Seeded scores demonstrate list behavior only; they are not produced by a grading endpoint.
 
 ## Next interface decisions
 

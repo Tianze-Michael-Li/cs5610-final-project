@@ -8,114 +8,198 @@ Requirements: [Kambaz Quizzes](https://kambaz.dev/2026/fall/webdev/project/quizz
 
 ## Team
 
-| Member | GitHub | Main responsibility | Course section |
-| --- | --- | --- | --- |
-| Zhihao Qian | [zqian3-n](https://github.com/zqian3-n) | Frontend: pages, client state, API integration | CS5610 SEC09 |
-| Tianze Li | [Tianze-Michael-Li](https://github.com/Tianze-Michael-Li) | Backend: API, MongoDB, permissions, backend deployment | To confirm |
+| Member | GitHub | Main responsibility |
+| --- | --- | --- |
+| Zhihao Qian | [zqian3-n](https://github.com/zqian3-n) | Frontend: pages, client state, API integration, frontend tests |
+| Tianze Li | [Tianze-Michael-Li](https://github.com/Tianze-Michael-Li) | Backend: API, MongoDB, sessions and permissions, backend tests and deployment |
 
-Both teammates review changes and check the complete application together.
+We agree on each milestone's scope and API before implementation. Record endpoints, data fields, permissions, and error responses in [docs/API.md](docs/API.md). Each author tests their own changes; both teammates review PRs and check the frontend/backend flow together.
 
-## Current handoff: M1 frontend → backend
+## Current handoff: M1 integration review
 
-Updated: **2026-12-03**. Frontend branch: `feature/quiz-list`.
+Updated: **2026-12-03**. Backend branch: [`feature/quiz-api`](https://github.com/Tianze-Michael-Li/cs5610-final-project/tree/feature/quiz-api), pending teammate review.
+The M1 frontend was merged in [PR #1](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/1).
 
-The first frontend increment is ready for backend implementation. The server currently implements only `GET /api/health`; account, course, and quiz requests still need real backend endpoints. This is not yet a working full-stack release.
+### Completed
 
-### Completed — Zhihao
+- Zhihao: A5 account/course pages, Faculty/Student UI, and the read-only quiz list with search, sorting, availability, and latest-score display.
+- Tianze: MongoDB-backed accounts, sessions, course ownership, student enrollment, and the quiz-list API. Passwords are hashed; profile responses omit them.
+- Retained Modules and Assignments endpoints support reads and faculty CRUD. The server checks ownership and enrollment on every course-content request.
+- Backend tests cover HTTP responses, independent sessions, access rules, persistence, unpublished filtering, and each student's latest score, including zero.
+- Frontend test examples cover sign-in/signup, quiz sorting and availability, role-specific rows, search, loading/empty states, and retrying a failed request.
 
-- Integrated the existing A5 Kambaz layout, navigation, account pages, and dashboard into `client/`.
-- Connected sign-in, sign-up, profile, session restoration, course management, and enrollment UI to HTTP clients. Sign-up supports Faculty and Student roles.
-- Added the read-only course quiz list: faculty/student views, published filtering, availability, due dates, points, question count, and the student's latest score.
-- Added name search, sorting, loading/empty states, error messages, and retry. Switching courses cancels the previous quiz request.
+### Next — Zhihao and Tianze
 
-Quiz creation, details editing, question editing, preview, taking quizzes, and results are still planned. Reused A5 pages are retained, but their presence does not mean their backend integration is complete.
-
-### Next — Tianze
-
-Use [docs/API.md](docs/API.md) for the exact paths and response fields already used by the frontend.
-
-1. Add MongoDB persistence and session-based account endpoints. Support Faculty/Student registration and credentialed requests from the client origin.
-2. Implement course ownership, course management, and enrollment endpoints. Return each faculty member's own courses and each student's enrolled courses.
-3. Implement `GET /api/courses/:cid/quizzes`, with course permissions, published filtering, and the current student's latest attempt.
-4. Document database configuration and a reproducible way to create development accounts, courses, and quizzes. Add any required variable names to `server/.env.example` without secrets.
-5. Check the real client/API flow below, then update this handoff and `docs/API.md` in the same PR. Record what works, what remains blocked, how to run it, and the next frontend task.
-
-If a response shape needs to change, agree on it before implementing dependent screens and update both the API document and client types.
-
-### Next frontend increment
-
-After the M1 backend is available, Zhihao checks the real integration, then implements quiz management and the Details editor. Agree on the create/update/delete/publish endpoints before starting that increment.
+Zhihao reviews the M1 backend with the frontend. For M2, agree on the quiz CRUD, publish, and Details APIs in `docs/API.md`; Zhihao builds the screens and Tianze implements the endpoints.
 
 | Increment | Scope | Current status |
 | --- | --- | --- |
-| M1 | A5 integration and read-only quiz list | Frontend ready; backend integration pending |
+| M1 | A5 integration and read-only quiz list | Implemented and tested locally; backend review pending |
 | M2 | Quiz management and Details editor | Planned |
 | M3 | Questions editor: multiple choice, true/false, fill in the blank | Planned |
 | M4 | Faculty preview, student attempts, grading/results, attempt limits | Planned |
 
-Before final submission, also finish the deployed client/API, landing-page team names and sections, repository links, and the required short design/user document. Deployment URLs are pending.
+M2–M4 are not implemented yet. The People page still uses client state. Final deployment, landing-page team details, and the design/user document remain pending.
 
 ## Repository layout
 
 - `client/`: Next.js, React, TypeScript, Tailwind CSS, and Zustand
-- `server/`: Express and TypeScript; MongoDB integration is pending
+- `server/`: Express, TypeScript, Mongoose, and MongoDB-backed sessions
 - `docs/API.md`: frontend/backend interface reference
 - `.github/`: PR template and automated checks
 
 ## Local setup
 
-Use Node.js 24, as specified in `.nvmrc`. Clone the repository once; use `git pull` for later updates. Start from the repository root in each terminal.
+Use Node.js 24, as specified in `.nvmrc`. The commands below start from the repository root. Copy the environment examples only on first setup; keep existing local settings on later runs.
 
-Start the API:
+```bash
+npm --prefix server ci
+npm --prefix client ci
+cp server/.env.example server/.env
+cp client/.env.example client/.env.local
+```
+
+Set `SESSION_SECRET` in `server/.env` to a random value (generate one with `openssl rand -hex 32`). Keep `MONGO_CONNECTION_STRING=mongodb://127.0.0.1:27017/kambaz_quizzes` for the local database and `NEXT_PUBLIC_HTTP_SERVER=http://localhost:4000` in the client environment file.
+
+Start the local database in one terminal:
 
 ```bash
 cd server
-cp .env.example .env
-npm ci
+npm run db
+```
+
+This starts a local MongoDB process through `mongodb-memory-server` at `127.0.0.1:27017`. Data is saved in the ignored `server/.data/mongo` directory between restarts. If you already run MongoDB, set its connection string and skip this command.
+
+Start the API in another terminal:
+
+```bash
+cd server
+npm run seed
 npm run dev
 ```
 
-Check <http://localhost:4000/api/health>. It should return `{"status":"ok"}`.
+The optional `seed` command adds demo accounts, courses, quizzes, and attempt scores for local testing. It keeps existing records. Newly created courses start with no quizzes.
 
-In another terminal, start the frontend:
+| Username | Role | Password |
+| --- | --- | --- |
+| `faculty` | Faculty | `course-demo` |
+| `faculty2` | Faculty | `course-demo` |
+| `student` | Student | `course-demo` |
+| `student2` | Student | `course-demo` |
+
+Set `DEV_SEED_PASSWORD` before the first seed run to use a different password. Rerunning the seed adds missing demo records without updating existing ones. Use it only with a development database.
+
+Start the frontend in a third terminal:
 
 ```bash
 cd client
-cp .env.example .env.local
-npm ci
 npm run dev
 ```
 
-Open <http://localhost:3000> and choose **Open Kambaz**. Make sure ports 3000 and 4000 are available.
+Open <http://localhost:3000/account/signin>. The health endpoint is <http://localhost:4000/api/health>. Stop each process with Ctrl+C. Restart the client after changing its environment file.
 
-The client environment file must set `NEXT_PUBLIC_HTTP_SERVER=http://localhost:4000`. Restart the client after changing it. Until the backend endpoints are implemented, account/course/quiz requests will fail even when the health check succeeds.
+## Testing expectations
+
+| Owner | Checks before handing off a change |
+| --- | --- |
+| Zhihao — frontend | Test navigation, forms, state updates, role-specific controls, and loading/empty/error states affected by the change. Use mock API responses while endpoints are unavailable, and run client tests, lint, and build. |
+| Tianze — backend | Test changed endpoints with sessions and a separate test database: successful requests, invalid input, ownership/role restrictions, user-data isolation, and persistence. Run server typecheck and integration tests. |
+| Both — integration | Connect the real client and API. Walk through the changed flow as faculty and student, including refresh and relevant failure cases. Check that the displayed result matches the saved data. |
+
+- Include tests and fixtures in the feature's PR. Add a regression test for logic fixes; document manual checks for visual changes.
+- List test commands, results, and any untested behavior in the PR. For manual checks, include the account role, steps, and result. State whether the API was mocked or real.
+- The reviewer reruns the relevant checks before merging. Frontend work may use mocks while an endpoint is pending; test against the real API before marking the integrated feature complete.
+- Keep credentials, local databases, and generated test output out of Git.
+
+Frontend unit/component tests mock API responses, routing, and account context. Backend integration tests use MongoDB and session cookies. Check real navigation, frontend/backend integration, and layout in the browser as well; lint and build do not test these flows.
 
 ## Verification
 
 Run from the repository root:
 
 ```bash
+npm --prefix server run typecheck
+npm --prefix server test
+npm --prefix client test
 npm --prefix client run lint
 npm --prefix client run build
-npm --prefix server run typecheck
 ```
 
-M1 frontend lint, production build, and server typecheck passed locally on 2026-12-03. All 11 date/sorting checks and 16 browser scenarios passed. The browser scenarios use intercepted API responses; real backend integration is still pending.
+Backend tests are grouped by milestone, then by feature:
 
-Once the M1 backend is ready, check these together:
+```text
+server/tests/
+├── helpers/
+│   ├── setup.ts          # Test app/database lifecycle and restart helper
+│   └── fixtures.ts       # Test accounts and courses created through the API
+└── m1/
+    ├── accounts.test.ts
+    ├── courses.test.ts
+    ├── enrollments.test.ts
+    ├── modules.test.ts
+    ├── assignments.test.ts
+    ├── quiz-list.test.ts
+    ├── persistence.test.ts
+    └── http.test.ts
+```
 
-- Register/sign in as faculty, create a course, and confirm the account and course survive a refresh and server restart.
-- Sign in as a student, browse courses, enroll/unenroll, and confirm My Courses updates correctly after a refresh.
-- Compare faculty and student quiz lists: unpublished quizzes stay faculty-only; a student sees only their own latest score, including a score of zero.
-- Confirm unauthenticated and unauthorized requests return errors, and a genuinely empty quiz list shows the empty state.
+The 29 M1 integration tests use Supertest and session cookies. Each file starts a temporary MongoDB instance, clears its data before each case, and closes it afterward. Tests do not use the development database. The first run may download MongoDB.
 
-GitHub Actions runs client lint/build and server typecheck for PRs into `main` and pushes to `main`. Check the actual PR results before merging. The workflow does not deploy the application.
+Run a subset from the repository root:
+
+```bash
+npm --prefix server run test:m1
+npm --prefix server run test:accounts
+```
+
+For any other individual file, run `npm exec -- tsx --test tests/m1/quiz-list.test.ts` from `server/`, replacing the filename as needed. `npm test` runs all `tests/m*/*.test.ts` files, so later milestones are included when their tests are added. Create M2–M4 directories as those features are implemented.
+
+Frontend tests use the same milestone/feature layout:
+
+```text
+client/tests/
+├── helpers/
+│   ├── setup.ts          # DOM matchers and cleanup after each test
+│   └── fixtures.ts       # Sample users and quiz data
+└── m1/
+    ├── accounts.test.tsx # Sign-in, errors, and signup roles
+    ├── quiz-list.test.ts # Sorting and availability boundaries
+    ├── quiz-row.test.tsx # Scores and role-specific display
+    └── quiz-page.test.tsx # Search, sorting, loading, empty states, and retry
+```
+
+The 22 frontend tests use Vitest, React Testing Library, and jsdom, following the [Next.js testing guide](https://nextjs.org/docs/app/guides/testing/vitest). The installed versions support Node 24.10. Tests render components and interact through labels and buttons, with external calls mocked.
+
+Use [quiz-row.test.tsx](client/tests/m1/quiz-row.test.tsx) as a component test example and [accounts.test.tsx](client/tests/m1/accounts.test.tsx) for form interactions. Keep assertions in each feature's test file; share setup and sample data through `helpers/`.
+
+Run from the repository root:
+
+```bash
+npm --prefix client run test:m1
+npm --prefix client run test:accounts
+npm --prefix client run test:watch
+```
+
+`npm test` in `client/` discovers `tests/m*/**/*.test.ts` and `*.test.tsx`. Add future milestone folders when their features are built. The current frontend examples cover accounts and quizzes; Dashboard, Modules, and Assignments do not yet have frontend functional tests.
+
+Verified locally on 2026-12-03:
+
+- All 29 backend tests, 22 frontend tests, server typecheck, client lint, and production build passed.
+- Browser checks with the real API passed for faculty login, course creation/editing, module and assignment creation, and quiz lists.
+- Student checks passed for login, course browsing, enrollment/unenrollment, published quizzes, and a latest score of zero.
+- Sessions and saved data persisted after refreshing the browser and restarting the API and MongoDB.
+
+GitHub Actions is configured to run client tests/lint/build and server typecheck/tests for PRs into `main` and pushes to `main`. Open a PR into `main` to run these checks on GitHub. The workflow does not deploy.
+
+## Implementation references
+
+The server follows the course's [Chapter 5 routes](https://kambaz.dev/2026/fall/webdev/book/ch5) and [Chapter 6 schema/model/DAO structure](https://kambaz.dev/2026/fall/webdev/book/ch6). Project-specific changes add role/ownership checks, hashed passwords, MongoDB session storage, and the quiz-list contract. Date-only fields remain strings to match the existing frontend forms; quiz timestamps use MongoDB dates.
 
 ## Working together
 
 Use the [GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow): feature branch → PR → teammate review → merge to `main`.
 
-For this handoff, push `feature/quiz-list` and open a PR into `main`. After review, checks, and merge, the backend teammate pulls `main` and starts a backend branch. Later increments follow the same cycle.
+The M1 backend and test setup are on `feature/quiz-api`. Open a PR into `main` for teammate review, then merge after the checks and integration review pass. Later milestones follow the same cycle.
 
 Start the next increment from a clean working tree, after the previous handoff has merged:
 
@@ -123,9 +207,9 @@ Start the next increment from a clean working tree, after the previous handoff h
 git status
 git switch main
 git pull --ff-only origin main
-git switch -c feature/quiz-api
+git switch -c feature/quiz-management
 ```
 
-Use a new descriptive branch name for each increment. Finish or commit existing work before switching branches. Each PR should include the code, relevant interface changes, and a README handoff update. Keep environment files local and update `.env.example` when configuration changes.
+Use a feature branch for each milestone. Include code, tests, API changes, and the README handoff update in the PR. Keep environment files local; update `.env.example` when configuration changes.
 
-At each handoff, replace **Current handoff** with the latest completed work, remaining dependencies, verification results, and the next owner/task; also update the milestone table. Link the PR for the completed increment. Previous handoffs remain in Git/PR history, so there is no separate push diary to maintain.
+At each handoff, update **Current handoff** and the milestone table with completed work, pending dependencies, test results, and the next task. Link the relevant PR.
