@@ -19,13 +19,17 @@ export function setupTestApp() {
   let database: MongoMemoryServer;
   let store: MongoStore;
   let app: ReturnType<typeof createApp>;
-  const newStore = () => MongoStore.create({ mongoUrl: database.getUri("quiz_api_test") });
+  const newStore = async () => {
+    const sessionStore = MongoStore.create({ mongoUrl: database.getUri("quiz_api_test") });
+    await sessionStore.collectionP;
+    return sessionStore;
+  };
 
   before(async () => {
     database = await MongoMemoryServer.create();
     await mongoose.connect(database.getUri("quiz_api_test"));
     await Promise.all(models.map((model) => model.init()));
-    store = newStore();
+    store = await newStore();
     app = createApp({ store, sessionSecret, clientUrl });
   });
 
@@ -41,15 +45,22 @@ export function setupTestApp() {
     await database?.stop();
   });
 
+  const restart = async (restartDatabase: boolean) => {
+    const uri = database.getUri("quiz_api_test");
+    await store.close();
+    await mongoose.disconnect();
+    if (restartDatabase) {
+      await database.stop({ doCleanup: false });
+      await database.start(true);
+    }
+    await mongoose.connect(uri);
+    store = await newStore();
+    app = createApp({ store, sessionSecret, clientUrl });
+  };
   return {
     get app() { return app; },
-    async restartApp() {
-      const uri = database.getUri("quiz_api_test");
-      await store.close();
-      await mongoose.disconnect();
-      await mongoose.connect(uri);
-      store = newStore();
-      app = createApp({ store, sessionSecret, clientUrl });
-    },
+    get databaseUri() { return database.getUri("quiz_api_test"); },
+    restartApp: () => restart(false),
+    restartDatabase: () => restart(true),
   };
 }

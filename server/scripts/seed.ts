@@ -8,6 +8,7 @@ import Module from "../Kambaz/Modules/model";
 import Assignment from "../Kambaz/Assignments/model";
 import Quiz from "../Kambaz/Quizzes/model";
 import Attempt from "../Kambaz/Attempts/model";
+import { demoQuestions } from "./quizQuestions";
 
 if (process.env.NODE_ENV === "production") throw new Error("Seed accounts are for local development only.");
 if (!process.env.MONGO_CONNECTION_STRING) throw new Error("Set MONGO_CONNECTION_STRING in server/.env.");
@@ -57,9 +58,13 @@ try {
     { _id: "dev-upcoming", title: "JavaScript Quiz", published: true, availableAt: days(3), availableUntil: days(10), dueAt: days(9) },
     { _id: "dev-draft", title: "React Quiz", published: false, availableAt: null, availableUntil: null, dueAt: null },
   ]) {
+    const questions = demoQuestions(quiz._id);
     await Quiz.updateOne({ _id: quiz._id }, {
-      $setOnInsert: { ...quiz, course: "dev-web", points: 10, questionCount: 2 },
+      $setOnInsert: { ...quiz, course: "dev-web", points: 10, questionCount: 2, questions },
     }, { upsert: true });
+    await Quiz.updateOne({ _id: quiz._id, questions: { $exists: false }, points: 10, questionCount: 2 }, {
+      $set: { questions },
+    });
   }
   for (const attempt of [
     { _id: "dev-attempt-old", user: "dev-student", score: 6, submittedAt: days(-2) },
@@ -71,7 +76,7 @@ try {
     }, { upsert: true });
   }
   console.log("Development data ready. Accounts: faculty, faculty2, student, student2.");
-  console.log("Existing records were kept. See README for the development password.");
+  console.log("Existing records were kept; missing M1 demo questions were filled in. See README for the development password.");
 } finally {
   await mongoose.disconnect();
 }
