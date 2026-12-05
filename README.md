@@ -15,10 +15,18 @@ Requirements: [Kambaz Quizzes](https://kambaz.dev/2026/fall/webdev/project/quizz
 
 We agree on each milestone's scope and API before implementation. Record endpoints, data fields, permissions, and error responses in [docs/API.md](docs/API.md). Each author tests their own changes; both teammates review PRs and check the frontend/backend flow together.
 
-## Current handoff: M2/M3 backend → review
+## Current handoff: M4 quiz attempts
 
-Updated: **2026-12-04**. The M1 backend and M2/M3 frontend are merged into `main` through [PR #4](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/4) and [PR #3](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/3). The matching M2/M3 backend is implemented and tested on `feature/quiz-authoring-api`, awaiting teammate review.
+Updated **2026-12-05**. M1–M3 are on `main`. The M1 backend and M2/M3 frontend merged through [PR #4](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/4) and [PR #3](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/3). The matching quiz authoring API merged through [PR #5](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/5).
 The M1 frontend was merged in [PR #1](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/1).
+
+### Frontend fixes in this handoff
+
+This round adds the faculty preview and the student pages for taking a quiz and reviewing the latest result. The student attempt API is still pending.
+
+- In the M3 editor, **+ New Question** opened the form right away. It now adds a multiple-choice card at the bottom. Click **Edit** when you're ready to fill it in.
+- The M1 quiz list and M2 Details page used the current quiz total for old scores. If a teacher changed the total from 10 to 20, an old 8/10 showed up as 8/20. Both pages now show just the saved score of 8.
+- In the new student page, the quiz instructions disappeared when the attempt started. They now stay above the questions, with the same formatting as in faculty preview.
 
 ### Completed
 
@@ -47,28 +55,34 @@ The frontend contract in [docs/API.md](docs/API.md) is unchanged. Settings, the 
 
 Ten browser scenarios passed against the real local API and MongoDB: creation, settings and three question types, refresh, question/quiz cancellation, draft restrictions, Save and Publish, student details, list publication toggles, expired-session save/retry, and confirmed deletion. No frontend source changes were needed.
 
-### Next — review, then M4
+### M4 frontend and backend handoff
 
-Tianze will open a backend PR targeting `main`. Zhihao should rerun the checks and review the real authoring flow before merging. Then agree on the preview, student question delivery, attempt/submission, and grading API in `docs/API.md` before starting M4.
+- **Faculty preview.** From quiz Details, choose **Preview** to answer the saved questions, check the score and see which answers were wrong. **Edit Quiz** opens the Questions tab. Preview reads the existing authoring API and never creates a student attempt.
+- **Student flow.** From a published quiz, a student can start or resume an attempt, answer three question types, submit, and revisit the latest score, submission time and answers. The page shows any access-code prompt, time limit and remaining attempt eligibility returned by the API.
+- **Next for Tianze.** Review the [proposed M4 attempt endpoints](docs/API.md#student-attempts-m4-proposal). Implement status, start/resume and submission using the signed-in student. Grade on the server, save the latest answers and score per student, enforce the time window and attempt limit, and update the existing quiz-list score.
+- **Joint check.** Once the endpoints are ready, submit with two separate student accounts, refresh, and confirm each sees only their own latest result. Retake up to the limit and verify that another start is refused. The student flow currently uses test responses for these endpoints during verification.
 
-### Remaining M4 work
+**Local verification on December 5**
 
-Faculty preview, student quiz taking, attempt limits, submitted answers, and grading/results still need frontend and backend implementation in M4. Preview and Take the Quiz buttons are currently disabled. M1 account/course flows continue to use the real backend.
+- All 87 client tests, ESLint and the production build passed on Node 24.
+- In Edge, faculty preview used the real API and a temporary MongoDB database. A three-question attempt scored 5/6, marked the missed question, and saved no student attempt.
+- The student browser check used real sign-in and quiz details, then test responses for the three attempt endpoints. It covered submission, the attempt limit and reopening the latest result after refresh. Mouse and keyboard checks verified answer locking.
+- Additional Edge checks with test data covered adding, editing and canceling a question, keeping an 8-point score when the quiz total changed from 10 to 20, and reading formatted instructions while answering.
 
 | Milestone | Scope | Current status |
 | --- | --- | --- |
 | M1 | A5 integration and read-only quiz list | Frontend and backend merged into main; checks passed |
-| M2 | Quiz management and Details editor | Frontend merged; backend and real integration verified locally, awaiting PR/review |
-| M3 | Questions editor: multiple choice, true/false, fill in the blank | Frontend merged; backend and real integration verified locally, awaiting PR/review |
-| M4 | Faculty preview, student attempts, grading/results, attempt limits | Planned |
+| M2 | Quiz management and Details editor | Frontend and backend merged into main; authoring flow verified locally |
+| M3 | Questions editor: multiple choice, true/false, fill in the blank | Frontend and backend merged into main; all three question types verified locally |
+| M4 | Faculty preview, student attempts, grading/results, attempt limits | Frontend on this feature branch; student attempt API and end-to-end integration pending |
 
-The People page still uses client state. Final deployment, landing-page team details, and the design/user document remain pending. M2 and M3 were implemented together; their tests remain in `client/tests/m2/` and `server/tests/m2/`.
+The landing page lists both team members and their course section. The People page still uses client state. Final deployment and the design/user document remain pending. M2 and M3 were implemented together; their tests remain in `client/tests/m2/` and `server/tests/m2/`.
 
 ## Repository layout
 
 - `client/`: Next.js, React, TypeScript, Tailwind CSS, and Zustand
 - `server/`: Express, TypeScript, Mongoose, and MongoDB-backed sessions
-- `docs/API.md`: implemented M1–M3 interfaces; pending M4 decisions
+- `docs/API.md`: implemented M1–M3 interfaces and proposed M4 student attempt endpoints
 - `.github/`: PR template and automated checks
 
 ## Local setup
@@ -199,17 +213,22 @@ client/tests/
 │   ├── quiz-list.test.ts # Sorting and availability boundaries
 │   ├── quiz-row.test.tsx # Scores and role-specific display
 │   └── quiz-page.test.tsx # Search, sorting, loading, empty states, and retry
-└── m2/
-    ├── details-form.test.tsx
-    ├── editor-dates.test.ts
-    ├── questions.test.tsx
-    ├── quiz-api.test.ts
-    ├── quiz-editor.test.tsx
-    ├── quiz-management.test.tsx
-    └── rich-text.test.tsx
+├── m2/
+│   ├── details-form.test.tsx
+│   ├── editor-dates.test.ts
+│   ├── questions.test.tsx
+│   ├── quiz-api.test.ts
+│   ├── quiz-editor.test.tsx
+│   ├── quiz-management.test.tsx
+│   └── rich-text.test.tsx
+└── m4/
+    ├── attempt-api.test.ts
+    ├── attempt-form.test.tsx
+    ├── faculty-preview.test.tsx
+    └── student-attempt.test.tsx
 ```
 
-The 63 frontend tests (22 for M1, 41 for M2/M3) use Vitest, React Testing Library, and jsdom, following the [Next.js testing guide](https://nextjs.org/docs/app/guides/testing/vitest). The installed versions support Node 24.10. Tests render components and interact through labels and buttons, with external calls mocked.
+The frontend tests use Vitest, React Testing Library, and jsdom, following the [Next.js testing guide](https://nextjs.org/docs/app/guides/testing/vitest). The installed versions support Node 24.10. Tests render components and interact through labels and buttons, with external calls mocked.
 
 Use [quiz-row.test.tsx](client/tests/m1/quiz-row.test.tsx) as a component test example and [accounts.test.tsx](client/tests/m1/accounts.test.tsx) for form interactions. Keep assertions in each feature's test file; share setup and sample data through `helpers/`.
 

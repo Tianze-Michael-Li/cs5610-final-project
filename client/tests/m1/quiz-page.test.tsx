@@ -57,7 +57,7 @@ test("students see published quizzes and their latest score, including zero", as
   ]);
   render(<Quizzes />);
 
-  expect(await screen.findByText("Last score: 0 / 10")).toBeInTheDocument();
+  expect(await screen.findByText("Last score: 0")).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "React Draft" })).not.toBeInTheDocument();
 });
 

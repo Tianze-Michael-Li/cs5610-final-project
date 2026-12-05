@@ -19,11 +19,11 @@ type EditorData = {
   error: string;
 };
 
-export default function QuizEditor() {
+export default function QuizEditor({ initialTab = "details" }: { initialTab?: "details" | "questions" }) {
   const { cid, qid } = useParams<{ cid: string; qid: string }>();
   const router = useRouter();
   const { currentUser } = useAccountContext();
-  const [tab, setTab] = useState<"details" | "questions">("details");
+  const [tab, setTab] = useState(initialTab);
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [questionEditing, setQuestionEditing] = useState(false);
@@ -113,7 +113,10 @@ export default function QuizEditor() {
         ? <QuizDetailsForm value={data.draft} points={totalPoints(data.questions)} disabled={busy}
             onChange={(draft) => setData((previous) => ({ ...previous, draft }))} />
         : <QuestionsPanel questions={data.questions} disabled={busy} onEditingChange={setQuestionEditing}
-            onChange={(questions) => setData((previous) => ({ ...previous, questions }))} />}
+            onChange={(questions) => {
+              setSaveError("");
+              setData((previous) => ({ ...previous, questions }));
+            }} />}
     </div>
     {saveError && <p role="alert" className="mt-5 rounded border border-red-300 bg-red-50 p-3 text-red-800">{saveError}</p>}
     <div className="mt-6 flex flex-wrap justify-end gap-3 border-t pt-5">
