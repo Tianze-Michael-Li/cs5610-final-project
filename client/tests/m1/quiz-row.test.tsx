@@ -9,8 +9,18 @@ test("a student's zero score is displayed as a completed attempt", () => {
   const quiz = makeQuiz({ latestAttempt: { score: 0, submittedAt: "2026-12-02T12:00:00Z" } });
   render(<ul><QuizRow quiz={quiz} student={true} now={now} /></ul>);
 
-  expect(screen.getByText("Last score: 0 / 10")).toBeInTheDocument();
+  expect(screen.getByText("Last score: 0")).toBeInTheDocument();
   expect(screen.queryByText("Not taken")).not.toBeInTheDocument();
+});
+
+test("changing a quiz's possible points keeps the student's previous score", () => {
+  const quiz = makeQuiz({ points: 10, latestAttempt: { score: 8, submittedAt: "2026-12-02T12:00:00Z" } });
+  const view = render(<ul><QuizRow quiz={quiz} student={true} now={now} /></ul>);
+  expect(screen.getByText("Last score: 8")).toBeInTheDocument();
+
+  view.rerender(<ul><QuizRow quiz={{ ...quiz, points: 5 }} student={true} now={now} /></ul>);
+  expect(screen.getByText(/5 pts/)).toBeInTheDocument();
+  expect(screen.getByText("Last score: 8")).toBeInTheDocument();
 });
 
 test("a student with no attempt sees Not taken", () => {

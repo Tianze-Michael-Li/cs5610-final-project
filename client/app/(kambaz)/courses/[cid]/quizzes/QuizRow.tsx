@@ -40,7 +40,7 @@ export default function QuizRow({ quiz, student, now, cid, onPublish, onDelete, 
         {student && (
           <p className="mt-1 text-sm text-neutral-700">
             {quiz.latestAttempt
-              ? `Last score: ${quiz.latestAttempt.score} / ${quiz.points}`
+              ? `Last score: ${quiz.latestAttempt.score}`
               : "Not taken"}
           </p>
         )}

@@ -1,6 +1,6 @@
 # API reference
 
-The M1 endpoints are implemented on `main`. The authoring endpoints below are implemented on `feature/quiz-authoring-api` against the frontend merged through PR #3. Accounts, courses, enrollments, modules, assignments, quizzes with embedded questions, and attempt summaries are stored in MongoDB. Update this document and the client types together when changing an interface.
+The M1 and quiz authoring endpoints are on `main`. Accounts, courses, enrollments, modules, assignments, quizzes with embedded questions, and attempt summaries are stored in MongoDB. The M4 student attempt endpoints at the end of this document are proposed for backend review.
 
 ## Connection and sessions
 
@@ -170,7 +170,7 @@ Run `npm run seed` in `server/` after configuring the database. See README for a
 
 ## Authoring endpoints
 
-These endpoints implement the frontend contract from [PR #3](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/3). The existing frontend calls them without changes. The backend changes await teammate review.
+These endpoints implement the frontend contract from [PR #3](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/3). The backend merged in [PR #5](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/5).
 
 | Method | Path | Request | Response / permission |
 | --- | --- | --- | --- |
@@ -180,7 +180,7 @@ These endpoints implement the frontend contract from [PR #3](https://github.com/
 | `PUT` | `/api/quizzes/:qid` | Partial settings; optionally `questions` and/or `published` | `200 QuizDetails`; owning faculty only |
 | `DELETE` | `/api/quizzes/:qid` | None | `204`; owning faculty; remove related questions/attempts |
 
-Use the JSON error/status conventions above. An enrolled student requesting unpublished details receives `403`; a nonexistent quiz returns `404`. Published details remain readable outside the availability window. Enforcing that window when starting an attempt belongs to the next increment.
+Use the JSON error/status conventions above. An enrolled student requesting unpublished details receives `403`; a nonexistent quiz returns `404`. Published details remain readable outside the availability window. The proposed attempt API checks the window when starting an attempt.
 
 ### Settings and defaults
 
@@ -212,7 +212,7 @@ Default `quizType` is `GRADED_QUIZ`, `assignmentGroup` is `QUIZZES`, answer visi
 
 Datetime inputs show the browser's local time and send ISO timestamps with a timezone. The existing availability-window interpretation remains unchanged. Points and question count are read-only totals computed from the saved questions, never accepted as authoritative client values.
 
-Faculty details include `accessCode`. Student details omit the code and all questions/answer keys, while exposing whether a code is required through `requiresAccessCode`. `latestAttempt` contains only that student's latest score and submission date, or `null`; faculty details return `null`. The current student summary does not fetch the faculty question endpoint. Quiz taking will use a separate contract in the next increment.
+Faculty details include `accessCode`. Student details omit the code and all questions/answer keys, while exposing whether a code is required through `requiresAccessCode`. `latestAttempt` contains only that student's latest score and submission date, or `null`; faculty details return `null`. The student page requests questions through the proposed attempt API.
 
 ### Question shapes
 
@@ -260,6 +260,19 @@ Save preserves publication state and returns the UI to Details. Save and Publish
 
 The frontend filters rich text with DOMPurify. The server uses `sanitize-html` with the same formatting tags: `p`, `div`, `br`, `b`, `strong`, `i`, `em`, `u`, `ul`, `ol`, `li`, `blockquote`, `h2`, and `h3`, with no attributes. Question bodies must contain text after cleanup; descriptions may be empty. Other question fields are plain text. Correct answers are available only through the owning faculty member's questions endpoint.
 
-## Remaining interface decisions
+## Student attempts (M4 proposal)
 
-Faculty preview, student question delivery, access-code checking, submissions, grading, and attempt enforcement are for the next increment. The authoring contract does not mark those flows complete. Apply the saved timing, attempt, visibility, and access settings when implementing those flows.
+The M4 client expects the following three endpoints. The server implementation is pending Tianze's review. Faculty preview uses the existing faculty quiz and question reads. A preview is graded in the browser and creates no attempt.
+
+| Method | Path | Request | Success response |
+| --- | --- | --- | --- |
+| GET | `/api/quizzes/:qid/attempts/me` | None | Current student's status and latest submitted result |
+| POST | `/api/quizzes/:qid/attempts` | `{}` or `{ accessCode }` | Active attempt with its original question order and deadline |
+| PUT | `/api/quizzes/:qid/attempts/:aid/submit` | `{ answers }` | Graded result with the server's submission time |
+
+- **Status** has `attemptsUsed` and `attemptLimit` (integers), `canStart` and `requiresAccessCode` (booleans), an optional explanation in `reason` (string or null), `active` (active attempt or null), and `latest` (result or null). Reserve one slot on start. An active attempt can be resumed even when all slots are reserved. Keep the latest submitted result readable after the quiz closes.
+- **Active attempt** contains `_id`, `questions`, `oneQuestionAtATime`, `lockQuestionsAfterAnswering` and `expiresAt` (ISO time or null). Each question has `_id`, `type`, `title`, `question` and `points`. Multiple choice adds `choices: [{ _id, text }]`. Keep answer keys on the server and keep question data, choice order and deadline stable throughout the attempt.
+- **Submission** maps question IDs to choice IDs, booleans, or fill-in text. Missing entries are unanswered. Grade against the attempt's questions. Compare blanks with the accepted answers after trimming whitespace and ignoring case.
+- Older M1 attempt summaries contain only a score and date. When no per-question result exists, return `latest: null` and retain the summary in quiz details. The student can still see the saved score and date.
+- **Result** contains `score`, `points`, `submittedAt` and `questions`. Each entry contains the original question, the student's `answer` (or null), a boolean `correct`, and `correctAnswer` only when the quiz's release setting permits it. The latest result is read-only. A new submission also updates the student's `latestAttempt` summary in the quiz list and details.
+- **Server checks.** Derive the student from the session and check enrollment, publication, access code, availability and remaining attempts on start. Resume the same active attempt on repeated starts. Only its owner can submit it. Enforce the deadline on the server and settle each attempt once, including timeout. A retried submission must return the existing result without changing the grade or using another attempt. Return the JSON error shape above for denied starts and expired attempts.

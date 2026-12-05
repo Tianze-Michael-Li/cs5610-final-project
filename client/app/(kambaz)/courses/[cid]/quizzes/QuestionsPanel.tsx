@@ -19,7 +19,7 @@ export default function QuestionsPanel({ questions, onChange, disabled = false, 
   onEditingChange?: (editing: boolean) => void;
 }) {
   const [editing, setEditing] = useState<QuizQuestion | null>(null);
-  const isNew = !!editing && !questions.some((question) => question._id === editing._id);
+  const isNew = editing?._id.startsWith("draft-") && editing.question === "";
 
   const beginEdit = (question: QuizQuestion) => {
     setEditing(question);
@@ -30,11 +30,15 @@ export default function QuestionsPanel({ questions, onChange, disabled = false, 
     onEditingChange?.(false);
   };
   const saveQuestion = (question: QuizQuestion) => {
-    onChange(isNew ? [...questions, question] : questions.map((item) => item._id === question._id ? question : item));
+    onChange(questions.map((item) => item._id === question._id ? question : item));
+    finishEdit();
+  };
+  const cancelQuestion = () => {
+    if (isNew && editing) onChange(questions.filter((item) => item._id !== editing._id));
     finishEdit();
   };
   const editor = editing && <QuestionEditor key={editing._id} question={editing} onSave={saveQuestion}
-    onCancel={finishEdit} disabled={disabled} isNew={isNew} />;
+    onCancel={cancelQuestion} disabled={disabled} isNew={isNew} />;
 
   return (
     <section aria-label="Quiz questions">
@@ -59,8 +63,8 @@ export default function QuestionsPanel({ questions, onChange, disabled = false, 
             </div>
             <div className="p-4">
               <p className="mb-2 text-sm text-neutral-600">{typeNames[question.type]}</p>
-              <RichText html={question.question} />
-              {question.type === "MULTIPLE_CHOICE" && <ul className="mt-3 list-none space-y-2 p-0">
+              {question.question ? <RichText html={question.question} /> : <p>Click Edit to write this question.</p>}
+              {question.type === "MULTIPLE_CHOICE" && question.question && <ul className="mt-3 list-none space-y-2 p-0">
                 {question.choices.map((choice) => <li key={choice._id} className="whitespace-pre-wrap">
                   <span aria-hidden="true">{choice._id === question.correctChoiceId ? "✓ " : "○ "}</span>
                   {choice.text}{choice._id === question.correctChoiceId && <span className="ml-2 text-sm text-green-700">(Correct answer)</span>}
@@ -71,11 +75,10 @@ export default function QuestionsPanel({ questions, onChange, disabled = false, 
             </div>
           </article>
         ))}
-        {isNew && editor}
       </div>
       {editing && <p role="status" className="mt-4 text-sm text-neutral-600">Save or cancel the open question before saving the quiz or adding another question.</p>}
       <button type="button" className="mt-5 rounded border bg-neutral-100 px-4 py-2" disabled={disabled || !!editing}
-        onClick={() => beginEdit(newQuestion())}>+ New Question</button>
+        onClick={() => onChange([...questions, newQuestion()])}>+ New Question</button>
     </section>
   );
 }

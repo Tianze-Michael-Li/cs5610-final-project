@@ -68,7 +68,7 @@ export default function QuizDetailsPage() {
       <h1 id="wd-quiz-title" className="break-words text-2xl font-semibold">{quiz.title}</h1>
       {faculty && <div className="flex items-center gap-3">
         <span className={quiz.published ? "text-green-700" : "text-neutral-600"}>{quiz.published ? "Published" : "Not Published"}</span>
-        <button type="button" disabled title="Preview will be available with quiz taking" className="rounded border px-4 py-2 disabled:opacity-50">Preview</button>
+        <Link href={`${basePath}/${encodeURIComponent(qid)}/preview`} className="rounded border px-4 py-2">Preview</Link>
         <Link href={`${basePath}/${encodeURIComponent(qid)}/edit`} className="rounded border bg-neutral-100 px-4 py-2">Edit</Link>
       </div>}
     </div>
@@ -79,8 +79,10 @@ export default function QuizDetailsPage() {
       </div>)}
     </dl> : <div className="mb-5 space-y-2">
       <p>{quizAvailability(quiz)} · {quiz.points} pts · {quiz.questionCount} questions</p>
-      <p>{quiz.latestAttempt ? `Last score: ${quiz.latestAttempt.score} / ${quiz.points}` : "Not taken"}</p>
-      <button type="button" disabled title="Quiz taking will be available in the next increment" className="rounded bg-red-700 px-5 py-2 text-white disabled:opacity-50">Take the Quiz</button>
+      <p>{quiz.latestAttempt ? `Last score: ${quiz.latestAttempt.score}` : "Not taken"}</p>
+      <Link href={`${basePath}/${encodeURIComponent(qid)}/take`} className="inline-block rounded bg-red-700 px-5 py-2 text-white">
+        {quiz.latestAttempt ? "View Latest Attempt" : "Take the Quiz"}
+      </Link>
     </div>}
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left text-sm">

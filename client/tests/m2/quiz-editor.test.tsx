@@ -77,12 +77,17 @@ test("an open question draft blocks global save; updating it includes it in the 
   render(<QuizEditor />); await screen.findByLabelText("Title");
   await user.click(screen.getByRole("tab", { name: "Questions" }));
   await user.click(screen.getByRole("button", { name: "+ New Question" }));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Enter the question text.");
+  expect(client.updateQuiz).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Edit question 1" }));
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   expect(screen.getByRole("tab", { name: "Details" })).toBeDisabled();
   await user.selectOptions(screen.getByLabelText("Question Type"), "TRUE_FALSE");
   const body = screen.getByRole("textbox", { name: "Question" });
   body.innerHTML = "<p>HTML is a markup language.</p>"; fireEvent.input(body);
   await user.click(screen.getByRole("button", { name: "Save Question" }));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Save" }));
   expect(client.updateQuiz).toHaveBeenCalledWith("quiz-1", expect.objectContaining({ published: false,
     questions: [expect.objectContaining({ type: "TRUE_FALSE", points: 1, correctAnswer: true })] }));
@@ -114,10 +119,22 @@ test("student summary hides faculty controls and passcodes, and does not request
   vi.mocked(client.findQuizById).mockResolvedValue(quiz({ published: true, accessCode: "teacher-only-secret", latestAttempt: { score: 0, submittedAt: "2026-12-03T12:00:00Z" } }));
   render(<QuizDetailsPage />);
   expect(await screen.findByRole("heading", { name: "HTML Quiz" })).toBeInTheDocument();
-  expect(screen.getByText("Last score: 0 / 0")).toBeInTheDocument();
+  expect(screen.getByText("Last score: 0")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "View Latest Attempt" })).toHaveAttribute("href", "/courses/course-1/quizzes/quiz-1/take");
+  expect(screen.queryByRole("link", { name: "Preview" })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
   expect(screen.queryByText("teacher-only-secret")).not.toBeInTheDocument();
   expect(client.findQuestionsForQuiz).not.toHaveBeenCalled();
+});
+
+test("quiz details opens the preview for faculty and the first attempt for students", async () => {
+  vi.mocked(client.findQuizById).mockResolvedValue(quiz({ published: true }));
+  const view = render(<QuizDetailsPage />);
+  expect(await screen.findByRole("link", { name: "Preview" })).toHaveAttribute("href", "/courses/course-1/quizzes/quiz-1/preview");
+  expect(screen.queryByRole("link", { name: "Take the Quiz" })).not.toBeInTheDocument();
+  page.user = student;
+  view.rerender(<QuizDetailsPage />);
+  expect(await screen.findByRole("link", { name: "Take the Quiz" })).toHaveAttribute("href", "/courses/course-1/quizzes/quiz-1/take");
 });
 
 test("editor load failures keep Save unavailable and retry the failed request", async () => {

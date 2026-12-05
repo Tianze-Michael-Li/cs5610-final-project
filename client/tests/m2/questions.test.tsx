@@ -30,7 +30,7 @@ function Harness({ initial = [], changed, editing }: {
     onEditingChange={editing} />;
 }
 
-test("a new question defaults to multiple choice and cancel leaves the list unchanged", async () => {
+test("a new question starts as a multiple-choice preview and cancel discards the unfinished question", async () => {
   const user = userEvent.setup();
   const changed = vi.fn();
   const editing = vi.fn();
@@ -38,11 +38,16 @@ test("a new question defaults to multiple choice and cancel leaves the list unch
 
   expect(screen.getByText(/No questions yet/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "+ New Question" }));
+  expect(screen.getByRole("heading", { name: "1. New Question" })).toBeInTheDocument();
+  expect(screen.getByText("Multiple Choice")).toBeInTheDocument();
+  expect(screen.queryByLabelText("Question Type")).not.toBeInTheDocument();
+  expect(editing).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Edit question 1" }));
   expect(screen.getByLabelText("Question Type")).toHaveValue("MULTIPLE_CHOICE");
   expect(screen.getByRole("button", { name: "+ New Question" })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Cancel Question" }));
 
-  expect(changed).not.toHaveBeenCalled();
+  expect(changed).toHaveBeenLastCalledWith([]);
   expect(editing.mock.calls.map(([value]) => value)).toEqual([true, false]);
   expect(screen.getByText(/No questions yet/)).toBeInTheDocument();
 });
@@ -52,6 +57,9 @@ test("adding/removing choices keeps the selected answer attached to the correct 
   const changed = vi.fn();
   render(<Harness initial={[original]} changed={changed} />);
   await user.click(screen.getByRole("button", { name: "+ New Question" }));
+  expect(screen.getAllByRole("article").map((card) => card.querySelector("h3")?.textContent))
+    .toEqual(["1. Original question", "2. New Question"]);
+  await user.click(screen.getByRole("button", { name: "Edit question 2" }));
   await user.clear(screen.getByLabelText("Question Title"));
   await user.type(screen.getByLabelText("Question Title"), "Color");
   await user.type(screen.getByLabelText("Question", { exact: true }), "Pick blue.");
@@ -73,6 +81,17 @@ test("adding/removing choices keeps the selected answer attached to the correct 
   expect(saved.correctChoiceId).toBe(saved.choices[1]._id);
   expect(screen.getByRole("heading", { name: "2. Color" })).toBeInTheDocument();
   expect(screen.getByText("Total Points: 5")).toBeInTheDocument();
+});
+
+test("deleting an unopened new question restores the previous total and list", async () => {
+  const user = userEvent.setup();
+  const changed = vi.fn();
+  render(<Harness initial={[original]} changed={changed} />);
+  await user.click(screen.getByRole("button", { name: "+ New Question" }));
+  expect(screen.getByText("Total Points: 5")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Delete question 2" }));
+  expect(changed).toHaveBeenLastCalledWith([original]);
+  expect(screen.getByText("Total Points: 4")).toBeInTheDocument();
 });
 
 test("removing the correct choice requires explicitly selecting another answer", async () => {
