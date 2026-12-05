@@ -1,6 +1,6 @@
 # API reference
 
-These M1 endpoints are implemented on `main` and match the current frontend. Accounts, courses, enrollments, modules, assignments, quiz metadata, and attempt summaries are stored in MongoDB. Update this document and the client types together when changing an interface.
+The M1 endpoints are implemented on `main`. The authoring endpoints below are implemented on `feature/quiz-authoring-api` against the frontend merged through PR #3. Accounts, courses, enrollments, modules, assignments, quizzes with embedded questions, and attempt summaries are stored in MongoDB. Update this document and the client types together when changing an interface.
 
 ## Connection and sessions
 
@@ -166,11 +166,11 @@ The retained People page currently adds entries to frontend state only; there is
 
 ## Local development data
 
-Run `npm run seed` in `server/` after configuring the database. See README for accounts and startup commands. The seed adds sample quiz metadata and attempt summaries because M1 has no quiz authoring/submission API. `questionCount` and `points` currently come from those stored metadata fields. They will be derived from questions when the authoring API is implemented. Seeded scores demonstrate list behavior only; they are not produced by a grading endpoint.
+Run `npm run seed` in `server/` after configuring the database. See README for accounts and startup commands. The four demo quizzes each start with two questions worth five points each. Rerunning the seed fills in missing question arrays on the original M1 demo records; existing edits, including an explicitly empty question list, are preserved. Authoring updates derive `questionCount` and `points` from the saved questions. Seeded scores demonstrate list behavior only; they are not produced by a grading endpoint.
 
-## Authoring contract — frontend prepared, backend pending
+## Authoring endpoints
 
-The following interfaces describe the frontend handoff in [PR #3](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/3). They are proposals for teammate review and are **not implemented** by the current M1 server. Product code makes real HTTP requests; tests substitute controlled responses. Agree on any changes here before implementing the backend.
+These endpoints implement the frontend contract from [PR #3](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/3). The existing frontend calls them without changes. The backend changes await teammate review.
 
 | Method | Path | Request | Response / permission |
 | --- | --- | --- | --- |
@@ -180,7 +180,7 @@ The following interfaces describe the frontend handoff in [PR #3](https://github
 | `PUT` | `/api/quizzes/:qid` | Partial settings; optionally `questions` and/or `published` | `200 QuizDetails`; owning faculty only |
 | `DELETE` | `/api/quizzes/:qid` | None | `204`; owning faculty; remove related questions/attempts |
 
-Use the existing JSON error/status conventions above. In particular, do not turn missing endpoints or unsuccessful saves into successful empty/default responses.
+Use the JSON error/status conventions above. An enrolled student requesting unpublished details receives `403`; a nonexistent quiz returns `404`. Published details remain readable outside the availability window. Enforcing that window when starting an attempt belongs to the next increment.
 
 ### Settings and defaults
 
@@ -212,7 +212,7 @@ Default `quizType` is `GRADED_QUIZ`, `assignmentGroup` is `QUIZZES`, answer visi
 
 Datetime inputs show the browser's local time and send ISO timestamps with a timezone. The existing availability-window interpretation remains unchanged. Points and question count are read-only totals computed from the saved questions, never accepted as authoritative client values.
 
-Faculty details may include `accessCode`. Student details must omit the code and all answer keys, while exposing only whether a code is required through `requiresAccessCode`. The current student summary does not fetch the faculty question endpoint. Quiz taking will use a separate contract in the next increment.
+Faculty details include `accessCode`. Student details omit the code and all questions/answer keys, while exposing whether a code is required through `requiresAccessCode`. `latestAttempt` contains only that student's latest score and submission date, or `null`; faculty details return `null`. The current student summary does not fetch the faculty question endpoint. Quiz taking will use a separate contract in the next increment.
 
 ### Question shapes
 
@@ -254,11 +254,11 @@ New questions use local `draft-...` IDs to keep editor cards stable. The request
 
 Updating an individual question changes the local editor draft. Its Cancel discards that question's edits. Quiz Cancel discards all unsaved settings/question changes and returns to the list without a save request.
 
-Quiz Save sends the editable settings, the full ordered `questions` array, and the current `published` value in **one PUT**. Treat this as an aggregate update: validate all fields/questions, save the complete change together, and calculate totals. If it fails, retain the previously saved quiz. Omitting `questions` means leave them unchanged; an explicit `[]` removes all questions. Fields not supplied in a partial update must remain unchanged.
+Quiz Save sends the editable settings, the full ordered `questions` array, and the current `published` value in **one PUT**. The server validates the complete payload before writing, then saves settings, embedded questions, publication state, and calculated totals in one MongoDB document update. Invalid input leaves the previous quiz unchanged. Omitting `questions` means leave them unchanged; an explicit `[]` removes all questions. Fields not supplied in a partial update remain unchanged, apart from the dependent attempt-limit and answer-date normalization described above. Caller-supplied quiz IDs, course/owner fields, points, and question counts cannot override server values.
 
 Save preserves publication state and returns the UI to Details. Save and Publish includes `published: true` in the same request and returns to the list. Saving a draft's questions must not publish it. The list's publish toggle sends only `{ published: boolean }`, leaving settings/questions untouched.
 
-The frontend filters rich text with DOMPurify and a formatting-tag allowlist. The server must also validate/sanitize saved HTML. Do not store arbitrary active HTML or return correct answers to students.
+The frontend filters rich text with DOMPurify. The server uses `sanitize-html` with the same formatting tags: `p`, `div`, `br`, `b`, `strong`, `i`, `em`, `u`, `ul`, `ol`, `li`, `blockquote`, `h2`, and `h3`, with no attributes. Question bodies must contain text after cleanup; descriptions may be empty. Other question fields are plain text. Correct answers are available only through the owning faculty member's questions endpoint.
 
 ## Remaining interface decisions
 
