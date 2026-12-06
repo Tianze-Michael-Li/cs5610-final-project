@@ -1,13 +1,15 @@
 # API reference
 
-The M1 and quiz authoring endpoints are on `main`. Accounts, courses, enrollments, modules, assignments, quizzes with embedded questions, and attempts are stored in MongoDB. The M4 student attempt endpoints below are implemented on `feature/quiz-attempts-api` for review.
+This reference describes the current local implementation of M1–M4. Accounts, courses, enrollments, modules, assignments, quizzes with embedded questions, attempts, and login sessions are stored in MongoDB.
 
 ## Connection and sessions
 
 - Client: `http://localhost:3000`; API: `http://localhost:4000`.
 - Set `NEXT_PUBLIC_HTTP_SERVER` in `client/.env.local` to the API origin; the client falls back to `http://localhost:4000` for local development. Restart or rebuild the client after changing this value.
-- Requests include credentials. The API uses the `kambaz.sid` HTTP-only cookie, MongoDB session storage, the explicit `CLIENT_URL` origin, and CORS `credentials: true`. Sessions expire after 24 hours. Local cookies use `SameSite=Lax`; `NODE_ENV=production` uses secure `SameSite=None` cookies behind a trusted proxy.
-- Use JSON request/response bodies. Return user/course/quiz objects directly, and list responses as arrays, without a wrapper such as `{ "quizzes": [...] }`.
+- Authenticated requests send `Authorization: Bearer <token>`. The client stores the login token in each tab's `sessionStorage`; the shared HTTP client adds the header to requests.
+- Sessions expire 24 hours after login. MongoDB's `auth_sessions` collection stores the token's SHA-256 hash, user ID, and expiry time. The server checks the session on each authenticated request.
+- Set `CLIENT_URL` to the frontend origin for CORS. The server no longer reads `SESSION_SECRET`.
+- Use JSON request/response bodies. Signup and signin return `{ user, token }`; other user/course/quiz responses return objects directly, and list responses are arrays.
 - IDs in responses are strings. Derive the current user and permissions from the server session.
 
 | Status | Meaning |
@@ -35,13 +37,15 @@ Suggested error body: `{ "message": "A useful error message" }`. The current fro
 
 | Method | Path | Request | Successful response |
 | --- | --- | --- | --- |
-| `POST` | `/api/users/signup` | `{ username, password, role }` | User; establish a session |
-| `POST` | `/api/users/signin` | `{ username, password }` | User; establish a session |
+| `POST` | `/api/users/signup` | `{ username, password, role }` | `201`: `{ user: User, token: string }` |
+| `POST` | `/api/users/signin` | `{ username, password }` | `200`: `{ user: User, token: string }` |
 | `GET` | `/api/users/profile` | None | Current session's User |
 | `PUT` | `/api/users/:id` | Updated profile fields | Updated User |
-| `POST` | `/api/users/signout` | None | Clear the session; body unused |
+| `POST` | `/api/users/signout` | None; current token in the Authorization header | `204`: revoke that login session; no response body |
 
 Sign-up sends `role: "FACULTY"` or `"STUDENT"`. Return the stored role; the frontend uses the server response to decide which UI to show. A signed-out profile request must return `401`, rather than `200 null`.
+
+Each successful signup or signin creates a new token. Signing in in one tab does not replace another tab's session. Signout revokes only the supplied token, including when the same account has other active logins. Signout also returns `204` when no valid token is supplied; protected endpoints return `401` for missing, invalid, or expired tokens.
 
 The client validates `_id`, `username`, and `role`. Return the remaining profile fields as well so the existing forms have consistent values:
 

@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { readAttemptStatus, startAttempt, submitAttempt } from "@/app/(kambaz)/courses/[cid]/quizzes/attemptClient";
 
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }));
-vi.mock("axios", () => ({ default: { create: () => http } }));
+vi.mock("@/app/(kambaz)/http", () => ({ default: http }));
 const status = {
   attemptsUsed: 0, attemptLimit: 1, canStart: true, reason: null,
   requiresAccessCode: true, latest: null, active: null,

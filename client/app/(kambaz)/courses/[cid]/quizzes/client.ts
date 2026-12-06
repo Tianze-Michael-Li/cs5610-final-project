@@ -1,7 +1,7 @@
 import axios from "axios";
+import http from "../../../http";
 import type { QuizDetails, QuizDraft, QuizListItem, QuizQuestion } from "./types";
 
-const http = axios.create({ withCredentials: true, timeout: 10000 });
 const HTTP_SERVER = process.env.NEXT_PUBLIC_HTTP_SERVER || "http://localhost:4000";
 const quizUrl = (id: string) => `${HTTP_SERVER}/api/quizzes/${encodeURIComponent(id)}`;
 

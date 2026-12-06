@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
 import request from "supertest";
 import Quiz from "../../Kambaz/Quizzes/model";
+import { signin } from "../helpers/fixtures";
 import { setupTestApp } from "../helpers/setup";
 
 const testApp = setupTestApp();
@@ -24,7 +25,7 @@ test("seed supplies real questions, repairs old demo metadata, and preserves edi
     assert.equal(quiz.questions.reduce((sum, question) => sum + question.points, 0), quiz.points);
   }
   const faculty = request.agent(testApp.app);
-  await faculty.post("/api/users/signin").send({ username: "faculty", password: "seed-test-password" }).expect(200);
+  await signin(faculty, "faculty", "seed-test-password");
   await faculty.put("/api/quizzes/dev-available").send({ title: "My edited quiz", questions: [] }).expect(200);
   await mongoose.connection.db!.collection<{ _id: string }>("quizzes")
     .updateOne({ _id: "dev-draft" }, { $unset: { questions: "" } });

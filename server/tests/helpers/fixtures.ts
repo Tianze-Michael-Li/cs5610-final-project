@@ -6,7 +6,14 @@ export const password = "test-password";
 export async function register(app: Express, username: string, role: "FACULTY" | "STUDENT" = "STUDENT") {
   const agent = request.agent(app);
   const { body } = await agent.post("/api/users/signup").send({ username, password, role }).expect(201);
-  return { agent, user: body };
+  agent.set("Authorization", `Bearer ${body.token}`);
+  return { agent, user: body.user, token: body.token as string };
+}
+
+export async function signin(agent: ReturnType<typeof request.agent>, username: string, secret = password) {
+  const { body } = await agent.post("/api/users/signin").send({ username, password: secret }).expect(200);
+  agent.set("Authorization", `Bearer ${body.token}`);
+  return body.user;
 }
 
 export async function courseFixture(app: Express) {

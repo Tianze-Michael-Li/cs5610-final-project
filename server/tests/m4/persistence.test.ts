@@ -12,16 +12,16 @@ const testApp = setupTestApp();
 test("active questions and submitted answers survive API and MongoDB restarts", async () => {
   const { student, path, answers, quizPath } = await attemptFixture(testApp.app, { timeLimit: 20, shuffleAnswers: true });
   const signin = await request(testApp.app).post("/api/users/signin").send({ username: "student", password }).expect(200);
-  const cookie = String(signin.headers["set-cookie"][0]).split(";")[0];
+  const authorization = `Bearer ${signin.body.token}`;
   const active = (await student.agent.post(path).send({}).expect(201)).body;
   await testApp.restartDatabase();
-  const restored = (await request(testApp.app).get(`${path}/me`).set("Cookie", cookie).expect(200)).body;
+  const restored = (await request(testApp.app).get(`${path}/me`).set("Authorization", authorization).expect(200)).body;
   assert.deepEqual(restored.active, active);
   assert.equal(restored.attemptsUsed, 1);
-  const result = (await request(testApp.app).put(`${path}/${active._id}/submit`).set("Cookie", cookie).send({ answers }).expect(200)).body;
+  const result = (await request(testApp.app).put(`${path}/${active._id}/submit`).set("Authorization", authorization).send({ answers }).expect(200)).body;
   await testApp.restartDatabase();
-  assert.deepEqual((await request(testApp.app).get(`${path}/me`).set("Cookie", cookie).expect(200)).body.latest, result);
-  assert.deepEqual((await request(testApp.app).get(quizPath).set("Cookie", cookie).expect(200)).body.latestAttempt,
+  assert.deepEqual((await request(testApp.app).get(`${path}/me`).set("Authorization", authorization).expect(200)).body.latest, result);
+  assert.deepEqual((await request(testApp.app).get(quizPath).set("Authorization", authorization).expect(200)).body.latestAttempt,
     { score: 6, submittedAt: result.submittedAt });
 });
 

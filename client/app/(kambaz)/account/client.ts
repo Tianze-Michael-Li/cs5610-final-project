@@ -1,11 +1,7 @@
 import axios from "axios";
+import http, { getSessionToken, setSessionToken, clearSessionToken } from "../http";
 import type { User, UserRole } from "./AccountContext";
 
-const axiosWithCredentials = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_HTTP_SERVER || "http://localhost:4000",
-  withCredentials: true,
-  timeout: 10000,
-});
 const USERS_API = "/api/users";
 
 function readUser(data: unknown): User {
@@ -21,42 +17,58 @@ function readUser(data: unknown): User {
   return data as User;
 }
 
+function readSession(data: { user: User; token: string }) {
+  const user = readUser(data.user);
+  if (typeof data.token !== "string" || !data.token) throw new Error("Invalid session response");
+  setSessionToken(data.token);
+  return user;
+}
+
 export const signin = async (credentials: { username: string; password: string }) => {
-  const response = await axiosWithCredentials.post(
+  const response = await http.post(
     `${USERS_API}/signin`,
     credentials,
   );
-  return readUser(response.data);
+  return readSession(response.data);
 };
 export const signup = async (user: {
   username: string;
   password: string;
   role: Extract<UserRole, "FACULTY" | "STUDENT">;
 }) => {
-  const response = await axiosWithCredentials.post(
+  const response = await http.post(
     `${USERS_API}/signup`,
     user,
   );
-  return readUser(response.data);
+  return readSession(response.data);
 };
 export const updateUser = async (user: User) => {
   const { password, ...profile } = user;
   const changes = password ? { ...profile, password } : profile;
-  const response = await axiosWithCredentials.put(
+  const response = await http.put(
     `${USERS_API}/${user._id}`,
     changes,
   );
   return readUser(response.data);
 };
 export const profile = async () => {
-  const response = await axiosWithCredentials.get(
-    `${USERS_API}/profile`,
-  );
-  return readUser(response.data);
+  const token = getSessionToken();
+  if (!token) return null;
+  try {
+    const response = await http.get(`${USERS_API}/profile`);
+    return readUser(response.data);
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status === 401 && getSessionToken() === token) {
+      clearSessionToken();
+    }
+    throw error;
+  }
 };
 export const signout = async () => {
-  const response = await axiosWithCredentials.post(
+  const token = getSessionToken();
+  const response = await http.post(
     `${USERS_API}/signout`,
   );
+  if (getSessionToken() === token) clearSessionToken();
   return response.data;
 };

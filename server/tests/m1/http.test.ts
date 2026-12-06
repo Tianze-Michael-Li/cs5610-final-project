@@ -5,13 +5,14 @@ import { setupTestApp, clientUrl } from "../helpers/setup";
 
 const testApp = setupTestApp();
 
-test("health and credentialed CORS match the client configuration", async () => {
+test("health and CORS allow the client's authorization header", async () => {
   const response = await request(testApp.app).get("/api/health").set("Origin", clientUrl).expect(200);
   assert.deepEqual(response.body, { status: "ok" });
   assert.equal(response.headers["access-control-allow-origin"], clientUrl);
-  assert.equal(response.headers["access-control-allow-credentials"], "true");
-  await request(testApp.app).options("/api/users/signup").set("Origin", clientUrl)
-    .set("Access-Control-Request-Method", "POST").set("Access-Control-Request-Headers", "content-type").expect(204);
+  assert.equal(response.headers["access-control-allow-credentials"], undefined);
+  const preflight = await request(testApp.app).options("/api/users/current/courses").set("Origin", clientUrl)
+    .set("Access-Control-Request-Method", "POST").set("Access-Control-Request-Headers", "authorization,content-type").expect(204);
+  assert.equal(preflight.headers["access-control-allow-headers"], "authorization,content-type");
   const other = await request(testApp.app).get("/api/health").set("Origin", "https://other.example");
   assert.notEqual(other.headers["access-control-allow-origin"], "https://other.example");
 });

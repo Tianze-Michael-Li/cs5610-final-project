@@ -7,7 +7,7 @@ import Module from "../../Kambaz/Modules/model";
 import Assignment from "../../Kambaz/Assignments/model";
 import Quiz from "../../Kambaz/Quizzes/model";
 import Attempt from "../../Kambaz/Attempts/model";
-import { register, courseFixture, password } from "../helpers/fixtures";
+import { register, courseFixture, signin } from "../helpers/fixtures";
 import { setupTestApp } from "../helpers/setup";
 
 const testApp = setupTestApp();
@@ -24,7 +24,7 @@ test("new users have empty My Courses; faculty creation generates an ID and save
   assert.equal(mine.body.length, 1);
   assert.equal(mine.body[0]._id, body._id);
   const freshLogin = request.agent(testApp.app);
-  await freshLogin.post("/api/users/signin").send({ username: "faculty", password }).expect(200);
+  await signin(freshLogin, "faculty");
   assert.equal((await freshLogin.get("/api/users/current/courses")).body[0]._id, body._id);
 });
 

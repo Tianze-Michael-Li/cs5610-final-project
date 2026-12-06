@@ -5,7 +5,7 @@ import type { QuizQuestion } from "@/app/(kambaz)/courses/[cid]/quizzes/types";
 import { makeQuiz } from "../helpers/fixtures";
 
 const http = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() }));
-vi.mock("axios", () => ({ default: { create: () => http, isAxiosError: () => false } }));
+vi.mock("@/app/(kambaz)/http", () => ({ default: http }));
 beforeEach(() => { vi.resetAllMocks(); http.put.mockResolvedValue({ data: makeQuiz() }); });
 
 test("one aggregate save strips only temporary question IDs and leaves derived totals out of the request", async () => {
