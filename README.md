@@ -8,6 +8,15 @@ Requirements: [Kambaz Quizzes](https://kambaz.dev/2026/fall/webdev/project/quizz
 
 For the project design and faculty/student instructions, see the [Design and User Guide](docs/PROJECT_GUIDE.md).
 
+## Live application
+
+- [Client](https://cs5610-final-project.vercel.app/)
+- [API](https://cs5610-final-project-api.onrender.com) · [Health check](https://cs5610-final-project-api.onrender.com/api/health)
+
+The client runs on Vercel, the API on Render, and the database on MongoDB Atlas. Sign up with the Faculty or Student role to try the application. Temporary verification accounts and courses have been removed.
+
+The free Render service sleeps when idle. Before a demo, open the health check and wait for `{"status":"ok"}` before using the client.
+
 ## Team
 
 | Member | GitHub | Main responsibility |
@@ -17,11 +26,11 @@ For the project design and faculty/student instructions, see the [Design and Use
 
 We agree on each milestone's scope and API before implementation. Record endpoints, data fields, permissions, and error responses in [docs/API.md](docs/API.md). Each author tests their own changes; both teammates review PRs and check the frontend/backend flow together.
 
-## Current handoff: M4 backend → review
+## Current status: M1–M4 implemented
 
-Updated **2026-12-05**. M1–M3 are on `main`. The M1 backend and M2/M3 frontend merged through [PR #4](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/4) and [PR #3](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/3). The matching quiz authoring API merged through [PR #5](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/5).
+Updated **2026-12-06**. M1–M3 are on `main`. The M1 backend and M2/M3 frontend merged through [PR #4](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/4) and [PR #3](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/3). The matching quiz authoring API merged through [PR #5](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/5).
 The M1 frontend was merged in [PR #1](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/1).
-The M4 frontend merged in [PR #6](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/6). Its matching backend is implemented on `feature/quiz-attempts-api` and is ready for review.
+The M4 frontend merged in [PR #6](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/6). Its matching backend is implemented and has passed local and live integration checks.
 
 ### Frontend baseline (PR #6)
 
@@ -64,7 +73,7 @@ Ten browser scenarios passed against the real local API and MongoDB: creation, s
 - **Faculty preview.** From quiz Details, choose **Preview** to answer the saved questions, check the score and see which answers were wrong. **Edit Quiz** opens the Questions tab. Preview reads the existing authoring API and never creates a student attempt.
 - **Student flow.** From a published quiz, a student can start or resume an attempt, answer three question types, submit, and revisit the latest score, submission time and answers. The page shows any access-code prompt, time limit and remaining attempt eligibility returned by the API.
 - **Backend.** The [M4 attempt endpoints](docs/API.md#student-attempts-m4) use the signed-in student, store snapshots and submitted answers in MongoDB, and supply the existing quiz-list score. Older score-only records remain readable and count toward the attempt limit. The API document explains timeout handling and the five-second delivery allowance.
-- **Next review.** Zhihao should review the three endpoints and the small client change for `410` responses, then repeat the real flow with two student accounts. Check refresh, separate latest results, retaking to the limit, and a timed submission before merging the backend PR.
+- **Live verification.** Seventeen API scenario groups passed against the deployed API and Atlas database. Chrome checks covered faculty editing and preview, enrollment, separate student results, refresh, retaking to the limit, access codes, and timed automatic submission. The temporary test data was removed afterward.
 
 **Local verification on December 5**
 
@@ -77,9 +86,9 @@ Ten browser scenarios passed against the real local API and MongoDB: creation, s
 | M1 | A5 integration and read-only quiz list | Frontend and backend merged into main; checks passed |
 | M2 | Quiz management and Details editor | Frontend and backend merged into main; authoring flow verified locally |
 | M3 | Questions editor: multiple choice, true/false, fill in the blank | Frontend and backend merged into main; all three question types verified locally |
-| M4 | Faculty preview, student attempts, grading/results, attempt limits | Frontend merged; backend and real integration verified locally, awaiting PR/review |
+| M4 | Faculty preview, student attempts, grading/results, attempt limits | Frontend and backend implemented; local and live integration checks passed |
 
-The landing page lists both team members and their course section. The People page still uses client state. The design and user document is in [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md). Final deployment remains pending. M2 and M3 were implemented together; their frontend tests remain in `client/tests/m2/`. Backend tests are separated into `server/tests/m2/` and `server/tests/m3/` by feature.
+The landing page lists both team members and their course section. The People page still uses client state. The design and user document is in [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md). M2 and M3 were implemented together; their frontend tests remain in `client/tests/m2/`. Backend tests are separated into `server/tests/m2/` and `server/tests/m3/` by feature.
 
 ## Repository layout
 
