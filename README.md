@@ -6,6 +6,17 @@ We are extending Kambaz with faculty quiz management and student quiz attempts, 
 
 Requirements: [Kambaz Quizzes](https://kambaz.dev/2026/fall/webdev/project/quizzes) · [Common deliverables](https://kambaz.dev/2026/fall/webdev/project)
 
+For the project design and faculty/student instructions, see the [Design and User Guide](docs/PROJECT_GUIDE.md).
+
+## Live application
+
+- [Client](https://cs5610-final-project.vercel.app/)
+- [API](https://cs5610-final-project-api.onrender.com) · [Health check](https://cs5610-final-project-api.onrender.com/api/health)
+
+The client runs on Vercel, the API on Render, and the database on MongoDB Atlas. Sign up with the Faculty or Student role to try the application. Temporary verification accounts and courses have been removed.
+
+The free Render service sleeps when idle. Before a demo, open the health check and wait for `{"status":"ok"}` before using the client.
+
 ## Team
 
 | Member | GitHub | Main responsibility |
@@ -15,14 +26,15 @@ Requirements: [Kambaz Quizzes](https://kambaz.dev/2026/fall/webdev/project/quizz
 
 We agree on each milestone's scope and API before implementation. Record endpoints, data fields, permissions, and error responses in [docs/API.md](docs/API.md). Each author tests their own changes; both teammates review PRs and check the frontend/backend flow together.
 
-## Current handoff: M4 quiz attempts
+## Current status: M1–M4 implemented
 
-Updated **2026-12-05**. M1–M3 are on `main`. The M1 backend and M2/M3 frontend merged through [PR #4](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/4) and [PR #3](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/3). The matching quiz authoring API merged through [PR #5](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/5).
+Updated **2026-12-06**. M1–M3 are on `main`. The M1 backend and M2/M3 frontend merged through [PR #4](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/4) and [PR #3](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/3). The matching quiz authoring API merged through [PR #5](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/5).
 The M1 frontend was merged in [PR #1](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/1).
+The M4 frontend merged in [PR #6](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/6). Its matching backend is implemented and has passed local and live integration checks.
 
-### Frontend fixes in this handoff
+### Frontend baseline (PR #6)
 
-This round adds the faculty preview and the student pages for taking a quiz and reviewing the latest result. The student attempt API is still pending.
+PR #6 added faculty preview and the student pages for taking a quiz and reviewing the latest result, together with these fixes:
 
 - In the M3 editor, **+ New Question** opened the form right away. It now adds a multiple-choice card at the bottom. Click **Edit** when you're ready to fill it in.
 - The M1 quiz list and M2 Details page used the current quiz total for old scores. If a teacher changed the total from 10 to 20, an old 8/10 showed up as 8/20. Both pages now show just the saved score of 8.
@@ -40,6 +52,7 @@ This round adds the faculty preview and the student pages for taking a quiz and 
 - The M3 Questions editor supports multiple choice, true/false, and fill in the blank. Questions have rich-text bodies, points, and editable answers. Individual question Save/Cancel works on the local draft; Quiz Save persists the questions to MongoDB. Quiz points are calculated from the questions.
 - Tianze: quiz creation, details, update/delete, and faculty question reads now use MongoDB. Settings and embedded questions save in one document update after validation; points and question count come from the saved questions.
 - Authoring endpoints enforce course ownership, sanitize rich text, and keep answer keys and access codes out of student responses. Backend M2/M3 tests cover all five endpoints, invalid saves, permissions, deletion, and API/database restarts.
+- Tianze: the M4 API now starts/resumes attempts, grades all three question types, and saves each student's answers and score. It enforces access codes, availability, deadlines and attempt limits, with stable question snapshots and one-time submission. The client reloads the saved result after an expired submission.
 
 ### Implemented M2/M3 API
 
@@ -59,30 +72,30 @@ Ten browser scenarios passed against the real local API and MongoDB: creation, s
 
 - **Faculty preview.** From quiz Details, choose **Preview** to answer the saved questions, check the score and see which answers were wrong. **Edit Quiz** opens the Questions tab. Preview reads the existing authoring API and never creates a student attempt.
 - **Student flow.** From a published quiz, a student can start or resume an attempt, answer three question types, submit, and revisit the latest score, submission time and answers. The page shows any access-code prompt, time limit and remaining attempt eligibility returned by the API.
-- **Next for Tianze.** Review the [proposed M4 attempt endpoints](docs/API.md#student-attempts-m4-proposal). Implement status, start/resume and submission using the signed-in student. Grade on the server, save the latest answers and score per student, enforce the time window and attempt limit, and update the existing quiz-list score.
-- **Joint check.** Once the endpoints are ready, submit with two separate student accounts, refresh, and confirm each sees only their own latest result. Retake up to the limit and verify that another start is refused. The student flow currently uses test responses for these endpoints during verification.
+- **Backend.** The [M4 attempt endpoints](docs/API.md#student-attempts-m4) use the signed-in student, store snapshots and submitted answers in MongoDB, and supply the existing quiz-list score. Older score-only records remain readable and count toward the attempt limit. The API document explains timeout handling and the five-second delivery allowance.
+- **Live verification.** Seventeen API scenario groups passed against the deployed API and Atlas database. Chrome checks covered faculty editing and preview, enrollment, separate student results, refresh, retaking to the limit, access codes, and timed automatic submission. The temporary test data was removed afterward.
 
 **Local verification on December 5**
 
-- All 87 client tests, ESLint and the production build passed on Node 24.
-- In Edge, faculty preview used the real API and a temporary MongoDB database. A three-question attempt scored 5/6, marked the missed question, and saved no student attempt.
-- The student browser check used real sign-in and quiz details, then test responses for the three attempt endpoints. It covered submission, the attempt limit and reopening the latest result after refresh. Mouse and keyboard checks verified answer locking.
-- Additional Edge checks with test data covered adding, editing and canceling a question, keeping an 8-point score when the quiz total changed from 10 to 20, and reading formatted instructions while answering.
+- All 78 backend tests and 88 client tests passed, along with server typecheck, client ESLint and the production build on Node 24.
+- M4 tests cover concurrent starts/submissions, three question types, invalid answers, permissions, zero scores, legacy records, fixed snapshots, visibility rules, deadlines, and API/MongoDB restarts. The 26 M4 backend cases are grouped by feature in `server/tests/m4/`.
+- Chrome checks used the local production build, real API and MongoDB with separate faculty/student/student2 sessions. They covered preview, access codes, starting/resuming, submitting, refreshing results, retaking, latest scores, student isolation, teacher edits, answer release, closing dates, answer locking and automatic submission. A delayed real request also verified the `410` result reload. Test quizzes were deleted afterward.
 
 | Milestone | Scope | Current status |
 | --- | --- | --- |
 | M1 | A5 integration and read-only quiz list | Frontend and backend merged into main; checks passed |
 | M2 | Quiz management and Details editor | Frontend and backend merged into main; authoring flow verified locally |
 | M3 | Questions editor: multiple choice, true/false, fill in the blank | Frontend and backend merged into main; all three question types verified locally |
-| M4 | Faculty preview, student attempts, grading/results, attempt limits | Frontend on this feature branch; student attempt API and end-to-end integration pending |
+| M4 | Faculty preview, student attempts, grading/results, attempt limits | Frontend and backend implemented; local and live integration checks passed |
 
-The landing page lists both team members and their course section. The People page still uses client state. Final deployment and the design/user document remain pending. M2 and M3 were implemented together; their tests remain in `client/tests/m2/` and `server/tests/m2/`.
+The landing page lists both team members and their course section. The People page still uses client state. The design and user document is in [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md). M2 and M3 were implemented together; their frontend tests remain in `client/tests/m2/`. Backend tests are separated into `server/tests/m2/` and `server/tests/m3/` by feature.
 
 ## Repository layout
 
 - `client/`: Next.js, React, TypeScript, Tailwind CSS, and Zustand
 - `server/`: Express, TypeScript, Mongoose, and MongoDB-backed sessions
-- `docs/API.md`: implemented M1–M3 interfaces and proposed M4 student attempt endpoints
+- `docs/API.md`: implemented M1–M4 interfaces and attempt rules
+- `docs/PROJECT_GUIDE.md`: project design and faculty/student instructions
 - `.github/`: PR template and automated checks
 
 ## Local setup
@@ -169,7 +182,8 @@ server/tests/
 ├── helpers/
 │   ├── setup.ts          # Test app/database lifecycle and restart helper
 │   ├── fixtures.ts       # Test accounts and courses created through the API
-│   └── quizzes.ts        # Three question types and a quiz fixture
+│   ├── quizzes.ts        # Three question types and a quiz fixture
+│   └── attempts.ts       # Published quiz, enrolled student and answer fixture
 ├── m1/
 │   ├── accounts.test.ts
 │   ├── courses.test.ts
@@ -179,23 +193,36 @@ server/tests/
 │   ├── quiz-list.test.ts
 │   ├── persistence.test.ts
 │   └── http.test.ts
-└── m2/
-    ├── quiz-crud.test.ts
-    ├── quiz-settings.test.ts
-    ├── questions.test.ts
+├── m2/
+│   ├── quiz-crud.test.ts
+│   ├── quiz-settings.test.ts
+│   └── permissions.test.ts
+├── m3/
+│   ├── questions.test.ts
+│   ├── rich-text.test.ts
+│   ├── persistence.test.ts
+│   └── seed.test.ts
+└── m4/
+    ├── status.test.ts
+    ├── start.test.ts
+    ├── grading.test.ts
+    ├── submit.test.ts
     ├── permissions.test.ts
-    ├── rich-text.test.ts
-    ├── persistence.test.ts
-    └── seed.test.ts
+    ├── availability.test.ts
+    └── persistence.test.ts
 ```
 
-The 52 integration tests (29 for M1, 23 for M2/M3) use Supertest and session cookies. Each file starts a temporary MongoDB instance, clears its data before each case, and closes it afterward. M2/M3 persistence tests also stop and restart MongoDB using the same database files. Tests do not use the development database. The first run may download MongoDB.
+M2 covers quiz CRUD, settings and shared authoring permissions. M3 covers question editing, rich text, combined settings/question saves across restarts, and demo question initialization.
+
+There are 78 backend tests: 29 for M1, 13 for M2, 10 for M3, and 26 for M4. HTTP tests use Supertest and session cookies; the grading unit tests need no database. Each integration test file starts a temporary MongoDB instance, clears its data before each case, and closes it afterward. Persistence tests also stop and restart MongoDB using the same database files. Tests do not use the development database. The first run may download MongoDB.
 
 Run a subset from the repository root:
 
 ```bash
 npm --prefix server run test:m1
 npm --prefix server run test:m2
+npm --prefix server run test:m3
+npm --prefix server run test:m4
 npm --prefix server run test:accounts
 ```
 
@@ -244,10 +271,10 @@ The M2/M3 frontend tests are in `client/tests/m2/`. They cover list mutations, f
 
 `npm test` in `client/` discovers `tests/m*/**/*.test.ts` and `*.test.tsx`. Add future milestone folders when their features are built. The current frontend examples cover accounts and quizzes; Dashboard, Modules, and Assignments do not yet have frontend functional tests.
 
-Verified locally on 2026-12-04:
+Verified locally on 2026-12-05:
 
-- All 52 backend tests and 63 frontend tests passed, along with server typecheck, client lint, and production build.
-- Ten authoring browser scenarios used the real API and local development MongoDB, with independent faculty/student sessions. They covered the flow listed in the handoff above; temporary browser-test quizzes were deleted afterward. No page runtime errors were recorded.
+- All 78 backend tests and 88 frontend tests passed, along with server typecheck, client lint, and production build.
+- The M4 browser checks used the real API and local MongoDB, as described in the handoff above. Temporary test quizzes were deleted afterward; no page runtime errors were recorded. Earlier authoring checks covered ten scenarios on December 4.
 - Backend tests verified other-faculty restrictions, student data isolation, invalid-save atomicity, and persistence after API and MongoDB restarts. Student responses excluded access codes and answer keys.
 - The earlier M1 browser review covered course creation/editing, Modules and Assignments, student enrollment/unenrollment, published lists, and zero scores. The M1 automated suite still passes.
 
@@ -263,13 +290,13 @@ Use the [GitHub flow](https://docs.github.com/en/get-started/using-github/github
 
 Start each feature branch from the latest `main` after its dependencies have merged. Test your changes, push the feature branch, and open a PR targeting `main`. After teammate review and CI pass, merge the PR and sync both local copies of `main`.
 
-Start M4 from a clean working tree, after the M2/M3 backend has merged:
+The M4 backend branch starts from a clean working tree after the frontend PR #6 has merged:
 
 ```bash
 git status
 git switch main
 git pull --ff-only origin main
-git switch -c feature/quiz-attempts
+git switch -c feature/quiz-attempts-api
 ```
 
 Use a feature branch for each handoff; related milestones may share one PR. Include code, tests, API changes, and the README handoff update in the PR. Keep environment files local; update `.env.example` when configuration changes.

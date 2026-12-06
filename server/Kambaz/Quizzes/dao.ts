@@ -15,8 +15,8 @@ export default function QuizzesDao() {
     const quizzes = await model.find({ course, ...(studentId ? { published: true } : {}) })
       .select(metadata).lean();
     const attempts = studentId
-      ? await Attempt.find({ user: studentId, course, quiz: { $in: quizzes.map((quiz) => quiz._id) } })
-        .select("quiz score submittedAt").sort({ submittedAt: -1, _id: -1 }).lean()
+      ? await Attempt.find({ user: studentId, course, submittedAt: { $ne: null }, quiz: { $in: quizzes.map((quiz) => quiz._id) } })
+        .select("quiz score submittedAt").sort({ submittedAt: -1, attemptNumber: -1, _id: -1 }).lean()
       : [];
     return quizzes.map((quiz) => {
       const attempt = attempts.find((item) => item.quiz === quiz._id);
@@ -33,7 +33,8 @@ export default function QuizzesDao() {
   };
   const details = async (quiz: Quiz, studentId?: string) => {
     const attempt = studentId
-      ? await Attempt.findOne({ quiz: quiz._id, user: studentId }).sort({ submittedAt: -1, _id: -1 }).lean()
+      ? await Attempt.findOne({ quiz: quiz._id, user: studentId, submittedAt: { $ne: null } })
+        .sort({ submittedAt: -1, attemptNumber: -1, _id: -1 }).lean()
       : null;
     return {
       ...pickFields(quiz, [...metadata.split(" "), ...settings]),

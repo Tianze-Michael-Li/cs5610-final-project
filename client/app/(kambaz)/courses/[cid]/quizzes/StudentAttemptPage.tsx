@@ -1,5 +1,6 @@
 "use client";
 
+import axios from "axios";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -85,6 +86,10 @@ function StudentQuiz({ cid, qid }: { cid: string; qid: string }) {
       setLastSubmission(result);
       refresh();
     } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 410) {
+        refresh();
+        return;
+      }
       throw new Error(attemptError(error, quizRequestError(error, "Unable to submit. Your answers are still here. Try again.")));
     }
   }
