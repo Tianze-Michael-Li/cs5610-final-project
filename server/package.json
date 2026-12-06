@@ -11,6 +11,8 @@
     "test": "tsx --test --test-concurrency=1 tests/m*/*.test.ts",
     "test:m1": "tsx --test --test-concurrency=1 tests/m1/*.test.ts",
     "test:m2": "tsx --test --test-concurrency=1 tests/m2/*.test.ts",
+    "test:m3": "tsx --test --test-concurrency=1 tests/m3/*.test.ts",
+    "test:m4": "tsx --test --test-concurrency=1 tests/m4/*.test.ts",
     "test:accounts": "tsx --test --test-concurrency=1 tests/m1/accounts.test.ts",
     "db": "tsx scripts/database.ts",
     "seed": "tsx scripts/seed.ts"

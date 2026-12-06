@@ -111,6 +111,20 @@ test("keeps the formatted quiz instructions visible while answering", async () =
   expect(screen.getByText("Round to two decimals.", { selector: "strong" })).toBeVisible();
 });
 
+test("an expired submission reloads the saved result instead of offering endless retries", async () => {
+  const user = userEvent.setup();
+  vi.mocked(readAttemptStatus).mockResolvedValueOnce({ ...ready, active }).mockResolvedValue(exhausted);
+  vi.mocked(submitAttempt).mockRejectedValueOnce({
+    isAxiosError: true, response: { status: 410, data: { message: "This attempt expired." } },
+  });
+  render(<StudentAttemptPage />);
+  await user.click(await screen.findByRole("radio", { name: "False" }));
+  await user.click(screen.getByRole("button", { name: "Submit Quiz" }));
+  expect(await screen.findByRole("heading", { name: "Score: 0 / 2" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Retry submission" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+});
+
 test("uses an existing active attempt even when the last slot has already been reserved", async () => {
   vi.mocked(readAttemptStatus).mockResolvedValueOnce({ ...exhausted, active });
   render(<StudentAttemptPage />);
