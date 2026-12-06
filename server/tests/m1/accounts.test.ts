@@ -31,8 +31,8 @@ test("signup restricts roles, validates credentials, and ignores caller-supplied
   ]) await request(testApp.app).post("/api/users/signup").send(body).expect(400);
   const response = await request(testApp.app).post("/api/users/signup")
     .send({ _id: "forged", username: "faculty", password, role: "FACULTY" }).expect(201);
-  assert.notEqual(response.body._id, "forged");
-  assert.equal(response.body.role, "FACULTY");
+  assert.notEqual(response.body.user._id, "forged");
+  assert.equal(response.body.user.role, "FACULTY");
 });
 
 test("duplicate usernames return 409, including concurrent signup", async () => {
@@ -48,7 +48,8 @@ test("signin rejects incorrect credentials and query objects", async () => {
   await request(testApp.app).post("/api/users/signin").send({ username: { $ne: null }, password: { $ne: null } }).expect(400);
   const agent = request.agent(testApp.app);
   const response = await agent.post("/api/users/signin").send({ username: "student", password }).expect(200);
-  assert.equal(response.body.password, undefined);
+  assert.equal(response.body.user.password, undefined);
+  agent.set("Authorization", `Bearer ${response.body.token}`);
   await agent.get("/api/users/profile").expect(200);
 });
 
@@ -84,5 +85,5 @@ test("profile password and username changes persist and preserve uniqueness", as
   await request(testApp.app).post("/api/users/signin").send({ username: "first", password }).expect(401);
   await request(testApp.app).post("/api/users/signin").send({ username: "renamed", password }).expect(401);
   const result = await request(testApp.app).post("/api/users/signin").send({ username: "renamed", password: "new-password" }).expect(200);
-  assert.equal(result.body._id, first.user._id);
+  assert.equal(result.body.user._id, first.user._id);
 });

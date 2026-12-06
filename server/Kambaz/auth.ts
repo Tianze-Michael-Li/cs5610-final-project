@@ -3,18 +3,21 @@ import UsersDao from "./Users/dao";
 import type { User } from "./Users/schema";
 import Course from "./Courses/model";
 import Enrollment from "./Enrollments/model";
+import { findSession } from "./Sessions/dao";
 import { HttpError } from "./http";
 
-declare module "express-session" {
-  interface SessionData { userId: string; }
-}
 declare global {
   namespace Express {
     interface Locals { currentUser: User; }
   }
 }
+export function sessionToken(req: Request) {
+  return req.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+}
 export const requireSignin: RequestHandler = async (req, res, next) => {
-  const user = req.session.userId ? await UsersDao().findUserById(req.session.userId) : null;
+  const token = sessionToken(req);
+  const session = token ? await findSession(token) : null;
+  const user = session ? await UsersDao().findUserById(session.user) : null;
   if (!user) throw new HttpError(401, "Sign in to continue.");
   res.locals.currentUser = user;
   next();
@@ -28,9 +31,4 @@ export async function requireCourseAccess(user: User, courseId: string, editing 
   if (user.role === "FACULTY" && course.owner === user._id) return course;
   if (!editing && user.role === "STUDENT" && await Enrollment.exists({ user: user._id, course: courseId })) return course;
   throw new HttpError(403, "You do not have access to this course.");
-}
-export async function startSession(req: Request, userId: string) {
-  await new Promise<void>((resolve, reject) => req.session.regenerate((error) => error ? reject(error) : resolve()));
-  req.session.userId = userId;
-  await new Promise<void>((resolve, reject) => req.session.save((error) => error ? reject(error) : resolve()));
 }

@@ -1,11 +1,6 @@
 import axios from "axios";
+import http from "../../../http";
 import type { AttemptAnswers, AttemptQuestion, AttemptResult } from "./attemptTypes";
-
-const http = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_HTTP_SERVER || "http://localhost:4000",
-  withCredentials: true,
-  timeout: 10000,
-});
 
 export type ActiveAttempt = {
   _id: string;

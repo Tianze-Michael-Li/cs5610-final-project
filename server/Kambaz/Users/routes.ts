@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import UsersDao from "./dao";
-import { requireSignin, startSession } from "../auth";
+import { requireSignin, sessionToken } from "../auth";
+import { createSession, deleteSession } from "../Sessions/dao";
 import { HttpError, pickFields } from "../http";
 
 export default function UserRoutes(app: Express) {
@@ -11,16 +12,16 @@ export default function UserRoutes(app: Express) {
       throw new HttpError(400, "Enter a username and choose Faculty or Student.");
     }
     const user = await dao.createUser({ username: username.trim(), password, role });
-    await startSession(req, user!._id);
-    res.status(201).json(user);
+    const token = await createSession(user!._id);
+    res.status(201).json({ user, token });
   });
   app.post("/api/users/signin", async (req, res) => {
     const { username, password } = req.body ?? {};
     if (typeof username !== "string" || typeof password !== "string") throw new HttpError(400, "Username and password are required.");
     const user = await dao.findUserByCredentials(username.trim(), password);
     if (!user) throw new HttpError(401, "Incorrect username or password.");
-    await startSession(req, user._id);
-    res.json(user);
+    const token = await createSession(user._id);
+    res.json({ user, token });
   });
   app.get("/api/users/profile", requireSignin, (_req, res) => res.json(res.locals.currentUser));
   app.put("/api/users/:id", requireSignin, async (req, res) => {
@@ -30,8 +31,8 @@ export default function UserRoutes(app: Express) {
     res.json(await dao.updateUser(res.locals.currentUser._id, fields));
   });
   app.post("/api/users/signout", async (req, res) => {
-    await new Promise<void>((resolve, reject) => req.session.destroy((error) => error ? reject(error) : resolve()));
-    res.clearCookie("kambaz.sid", { path: "/" });
+    const token = sessionToken(req);
+    if (token) await deleteSession(token);
     res.sendStatus(204);
   });
 }

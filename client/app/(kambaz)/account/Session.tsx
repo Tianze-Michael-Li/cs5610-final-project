@@ -1,7 +1,7 @@
 "use client";
 
 import axios from "axios";
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useAccountContext } from "./AccountContext";
 import * as client from "./client";
 
@@ -12,7 +12,7 @@ export default function Session({
 }) {
   const [pending, setPending] = useState(true);
   const [error, setError] = useState("");
-  const { setCurrentUser } = useAccountContext();
+  const { currentUser, setCurrentUser } = useAccountContext();
 
   useEffect(() => {
     let active = true;
@@ -47,7 +47,7 @@ export default function Session({
           </button>
         </div>
       )}
-      {children}
+      <Fragment key={currentUser?._id ?? "signed-out"}>{children}</Fragment>
     </>
   );
 }

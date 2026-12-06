@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import request from "supertest";
 import Attempt from "../../Kambaz/Attempts/model";
 import { attemptFixture } from "../helpers/attempts";
+import { signin } from "../helpers/fixtures";
 import { setupTestApp } from "../helpers/setup";
 
 const testApp = setupTestApp();
@@ -56,7 +57,7 @@ test("an expired session cannot submit and signing back in can resume the same a
   const active = (await student.agent.post(path).send({}).expect(201)).body;
   await student.agent.post("/api/users/signout").expect(204);
   await student.agent.put(`${path}/${active._id}/submit`).send({ answers }).expect(401);
-  await student.agent.post("/api/users/signin").send({ username: "student", password: "test-password" }).expect(200);
+  await signin(student.agent, "student");
   assert.equal((await student.agent.get(`${path}/me`).expect(200)).body.active._id, active._id);
   await student.agent.put(`${path}/${active._id}/submit`).send({ answers }).expect(200);
 });

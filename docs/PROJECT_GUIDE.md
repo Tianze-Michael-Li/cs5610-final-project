@@ -12,7 +12,7 @@ This project adds quizzes to the Kambaz application from our course assignments.
 
 - **Client:** Next.js and React render the pages, Tailwind handles styling, and Zustand holds shared course state. Forms keep their drafts in React state. The client sends HTTP requests to the API.
 - **Server:** Node.js and Express handle requests, check the signed-in user's role and course access, and read or write data through Mongoose.
-- **Database:** MongoDB stores accounts, courses, enrollments, quizzes, attempts, and sessions. A session cookie identifies the signed-in user.
+- **Database:** MongoDB stores accounts, courses, enrollments, quizzes, attempts, and login sessions. Each browser tab sends its login token with API requests; MongoDB stores the token's hash and expiry time.
 
 Questions are stored inside their quiz document. This lets the editor save settings and questions together, so an invalid question cannot leave half of an edit saved.
 
@@ -39,5 +39,7 @@ The **Until** date closes a quiz. The **Due** date alone does not prevent studen
 5. The result shows the score, submission time, and answers, with green checks for correct responses and red crosses for incorrect ones. Submitted answers cannot be edited. Return through **View Latest Attempt** to see the result again. **Retake quiz** is available when the quiz is open and attempts remain; the new result replaces the previous result shown on screen.
 
 Use **Account → Profile** to update personal details or sign out.
+
+To use different accounts in the same browser, open separate tabs and sign in to an account in each one. Refreshing keeps the tab's login. Signing out ends that login session without signing out other independently logged-in tabs. Sessions expire after 24 hours.
 
 Refreshing an unfinished attempt restores its questions and deadline, but clears answers that have not been submitted. Starting an attempt uses one of the allowed attempts. For local demonstrations, create a new quiz: older seed records contain scores without individual answers.

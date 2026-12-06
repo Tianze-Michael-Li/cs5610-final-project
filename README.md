@@ -32,6 +32,8 @@ Updated **2026-12-06**. M1–M3 are on `main`. The M1 backend and M2/M3 frontend
 The M1 frontend was merged in [PR #1](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/1).
 The M4 frontend merged in [PR #6](https://github.com/Tianze-Michael-Li/cs5610-final-project/pull/6). Its matching backend is implemented and has passed local and live integration checks.
 
+The latest login changes support separate accounts in ordinary browser tabs. They have passed local checks but have not been deployed yet.
+
 ### Frontend baseline (PR #6)
 
 PR #6 added faculty preview and the student pages for taking a quiz and reviewing the latest result, together with these fixes:
@@ -56,7 +58,7 @@ PR #6 added faculty preview and the student pages for taking a quiz and reviewin
 
 ### Implemented M2/M3 API
 
-The frontend contract in [docs/API.md](docs/API.md) is unchanged. Settings, the ordered question list, and publication state save together. A publish-only request leaves settings and questions unchanged.
+The quiz fields and save payloads in [docs/API.md](docs/API.md) are unchanged. Settings, the ordered question list, and publication state save together. A publish-only request leaves settings and questions unchanged.
 
 | Endpoint | Frontend behavior |
 | --- | --- |
@@ -75,11 +77,11 @@ Ten browser scenarios passed against the real local API and MongoDB: creation, s
 - **Backend.** The [M4 attempt endpoints](docs/API.md#student-attempts-m4) use the signed-in student, store snapshots and submitted answers in MongoDB, and supply the existing quiz-list score. Older score-only records remain readable and count toward the attempt limit. The API document explains timeout handling and the five-second delivery allowance.
 - **Live verification.** Seventeen API scenario groups passed against the deployed API and Atlas database. Chrome checks covered faculty editing and preview, enrollment, separate student results, refresh, retaking to the limit, access codes, and timed automatic submission. The temporary test data was removed afterward.
 
-**Local verification on December 5**
+**Local verification on December 6**
 
-- All 78 backend tests and 88 client tests passed, along with server typecheck, client ESLint and the production build on Node 24.
+- All 81 backend tests and 93 client tests passed, along with server typecheck, client ESLint and the production build on Node 24.
 - M4 tests cover concurrent starts/submissions, three question types, invalid answers, permissions, zero scores, legacy records, fixed snapshots, visibility rules, deadlines, and API/MongoDB restarts. The 26 M4 backend cases are grouped by feature in `server/tests/m4/`.
-- Chrome checks used the local production build, real API and MongoDB with separate faculty/student/student2 sessions. They covered preview, access codes, starting/resuming, submitting, refreshing results, retaking, latest scores, student isolation, teacher edits, answer release, closing dates, answer locking and automatic submission. A delayed real request also verified the `410` result reload. Test quizzes were deleted afterward.
+- Chrome checks used the local production build, real API and a separate MongoDB database. Four ordinary tabs kept two faculty and two student accounts independent during signup, signin, signout and refresh. Checks also covered course ownership, enrollment, quiz editing, preview, sorting, publication, availability, grading, attempt limits, answer locking and automatic submission. Demo accounts and quizzes remain available locally.
 
 | Milestone | Scope | Current status |
 | --- | --- | --- |
@@ -109,7 +111,7 @@ cp server/.env.example server/.env
 cp client/.env.example client/.env.local
 ```
 
-Set `SESSION_SECRET` in `server/.env` to a random value (generate one with `openssl rand -hex 32`). Keep `MONGO_CONNECTION_STRING=mongodb://127.0.0.1:27017/kambaz_quizzes` for the local database and `NEXT_PUBLIC_HTTP_SERVER=http://localhost:4000` in the client environment file.
+Set `MONGO_CONNECTION_STRING=mongodb://127.0.0.1:27017/kambaz_quizzes` and `CLIENT_URL=http://localhost:3000` in `server/.env`, and `NEXT_PUBLIC_HTTP_SERVER=http://localhost:4000` in `client/.env.local`. The server no longer reads `SESSION_SECRET`.
 
 Start the local database in one terminal:
 
@@ -148,6 +150,8 @@ npm run dev
 
 Open <http://localhost:3000/account/signin>. The health endpoint is <http://localhost:4000/api/health>. Stop each process with Ctrl+C. Restart the client after changing its environment file.
 
+To use different accounts in one browser, open separate tabs and sign in in each tab. Signup and signin return `{ user, token }`. The client keeps the token in that tab's `sessionStorage` and sends it in the `Authorization: Bearer <token>` header. MongoDB stores a hash of the token with a 24-hour expiry. Refreshing keeps the tab's login; signing out revokes only that login session.
+
 ## Testing expectations
 
 | Owner | Checks before handing off a change |
@@ -161,7 +165,7 @@ Open <http://localhost:3000/account/signin>. The health endpoint is <http://loca
 - The reviewer reruns the relevant checks before merging. Frontend work may use mocks while an endpoint is pending; test against the real API before marking the integrated feature complete.
 - Keep credentials, local databases, and generated test output out of Git.
 
-Frontend unit/component tests mock API responses, routing, and account context. Backend integration tests use MongoDB and session cookies. Check real navigation, frontend/backend integration, and layout in the browser as well; lint and build do not test these flows.
+Frontend unit/component tests mock API responses, routing, and account context. Backend integration tests use MongoDB and bearer tokens. Check real navigation, frontend/backend integration, and layout in the browser as well; lint and build do not test these flows.
 
 ## Verification
 
@@ -186,6 +190,7 @@ server/tests/
 │   └── attempts.ts       # Published quiz, enrolled student and answer fixture
 ├── m1/
 │   ├── accounts.test.ts
+│   ├── tab-sessions.test.ts
 │   ├── courses.test.ts
 │   ├── enrollments.test.ts
 │   ├── modules.test.ts
@@ -214,7 +219,7 @@ server/tests/
 
 M2 covers quiz CRUD, settings and shared authoring permissions. M3 covers question editing, rich text, combined settings/question saves across restarts, and demo question initialization.
 
-There are 78 backend tests: 29 for M1, 13 for M2, 10 for M3, and 26 for M4. HTTP tests use Supertest and session cookies; the grading unit tests need no database. Each integration test file starts a temporary MongoDB instance, clears its data before each case, and closes it afterward. Persistence tests also stop and restart MongoDB using the same database files. Tests do not use the development database. The first run may download MongoDB.
+There are 81 backend tests: 32 for M1, 13 for M2, 10 for M3, and 26 for M4. HTTP tests use Supertest with bearer tokens; the grading unit tests need no database. Each integration test file starts a temporary MongoDB instance, clears its data before each case, and closes it afterward. Persistence tests also stop and restart MongoDB using the same database files. Tests do not use the development database. The first run may download MongoDB.
 
 Run a subset from the repository root:
 
@@ -237,6 +242,8 @@ client/tests/
 │   └── fixtures.ts       # Sample users and quiz data
 ├── m1/
 │   ├── accounts.test.tsx # Sign-in, errors, and signup roles
+│   ├── tab-sessions.test.ts # Per-tab tokens and independent signout
+│   ├── session-view.test.tsx # Clear page state when the account changes
 │   ├── quiz-list.test.ts # Sorting and availability boundaries
 │   ├── quiz-row.test.tsx # Scores and role-specific display
 │   └── quiz-page.test.tsx # Search, sorting, loading, empty states, and retry
@@ -271,10 +278,10 @@ The M2/M3 frontend tests are in `client/tests/m2/`. They cover list mutations, f
 
 `npm test` in `client/` discovers `tests/m*/**/*.test.ts` and `*.test.tsx`. Add future milestone folders when their features are built. The current frontend examples cover accounts and quizzes; Dashboard, Modules, and Assignments do not yet have frontend functional tests.
 
-Verified locally on 2026-12-05:
+Verified locally on 2026-12-06:
 
-- All 78 backend tests and 88 frontend tests passed, along with server typecheck, client lint, and production build.
-- The M4 browser checks used the real API and local MongoDB, as described in the handoff above. Temporary test quizzes were deleted afterward; no page runtime errors were recorded. Earlier authoring checks covered ten scenarios on December 4.
+- All 81 backend tests and 93 frontend tests passed, along with server typecheck, client lint, and production build.
+- Browser checks used the real API and local MongoDB, as described in the handoff above. Quiz deletion was checked through component interactions and the real API. Earlier authoring browser checks covered ten scenarios on December 4.
 - Backend tests verified other-faculty restrictions, student data isolation, invalid-save atomicity, and persistence after API and MongoDB restarts. Student responses excluded access codes and answer keys.
 - The earlier M1 browser review covered course creation/editing, Modules and Assignments, student enrollment/unenrollment, published lists, and zero scores. The M1 automated suite still passes.
 
