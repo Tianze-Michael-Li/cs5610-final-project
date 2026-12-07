@@ -46,13 +46,19 @@ test("earlier locked questions cannot be reopened; a missing response stays unan
   expect(submit).toHaveBeenCalledWith({ bool: false });
 });
 
-test("when all questions are displayed, leaving an answered locked question prevents edits", async () => {
+test("with answer locking, each next answer and submission takes one click", async () => {
   const user = userEvent.setup();
-  render(<AttemptForm {...props} lockQuestionsAfterAnswering onSubmit={vi.fn()} />);
+  const submit = vi.fn().mockResolvedValue(undefined);
+  render(<AttemptForm {...props} lockQuestionsAfterAnswering onSubmit={submit} />);
   await user.click(screen.getByRole("radio", { name: "Blue" }));
-  await user.click(screen.getByRole("radio", { name: "True" }));
+  await user.click(screen.getByRole("radio", { name: "False" }));
   expect(screen.getByRole("radio", { name: "Blue" })).toBeDisabled();
-  expect(screen.getByRole("radio", { name: "True" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "False" })).toBeChecked();
+  await user.type(screen.getByLabelText("Your answer"), "Paris");
+  expect(screen.getByRole("radio", { name: "False" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Submit Quiz" }));
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(submit).toHaveBeenCalledWith({ choice: "b", bool: false, text: "Paris" });
 });
 
 test("clicking the current prompt keeps its answer editable and clicking another prompt locks it", async () => {

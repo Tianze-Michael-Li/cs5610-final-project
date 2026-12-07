@@ -107,7 +107,9 @@ export default function AttemptForm({ questions, oneQuestionAtATime, lockQuestio
           <input type="radio" name={question._id} checked={answers[question._id] === choice._id}
             onChange={() => update(question._id, choice._id)} />{choice.text}
         </label>)}
-        {locked.includes(question._id) && <span className="text-sm text-neutral-600">Answer locked</span>}
+        {lockOnLeave && <span className={`text-sm text-neutral-600 ${locked.includes(question._id) ? "" : "invisible"}`}>
+          Answer locked
+        </span>}
       </fieldset>
     ))}
     {!questions.length && <p>This quiz has no questions.</p>}
